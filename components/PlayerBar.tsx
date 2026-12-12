@@ -8,6 +8,7 @@ import { Clock } from "./Clock";
 import { Flag } from "./Flag";
 import { PieceSvg } from "./Pieces";
 import { BotProfile } from "@/lib/ai/bots";
+import { OwnerBadge, isOwner } from "./OwnerBadge";
 
 const ORDER: PieceKind[] = ["p", "n", "b", "r", "q"];
 
@@ -101,6 +102,7 @@ export function PlayerBar({
       <div className="pinfo">
         <div className="pname">
           <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{name}</span>
+          {isOwner({ name, kind }) && <OwnerBadge />}
           <Flag code={country} size={16} />
           <span className="prating">{ratingLabel ?? rating}</span>
         </div>

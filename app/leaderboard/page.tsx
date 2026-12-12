@@ -6,6 +6,7 @@ import { Avatar } from "@/components/Avatar";
 import { Flag } from "@/components/Flag";
 import { Icon } from "@/components/Icon";
 import { ModeEmblem } from "@/components/ModeEmblem";
+import { OwnerBadge, isOwner } from "@/components/OwnerBadge";
 import { useSession } from "@/components/Providers";
 import { api } from "@/lib/client/api";
 import { LeaderboardRow } from "@/lib/client/types";
@@ -138,6 +139,7 @@ export default function LeaderboardPage() {
                           src={row.avatar}
                           rating={row.rating}
                         />
+                        {isOwner(row) && <OwnerBadge />}
                         <Flag code={row.country} size={16} />
                         <span className="nm">{row.name}</span>
                         {isYou && <span className="you-chip">you</span>}

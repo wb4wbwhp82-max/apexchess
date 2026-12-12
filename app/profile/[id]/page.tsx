@@ -7,6 +7,7 @@ import { Avatar } from "@/components/Avatar";
 import { Flag } from "@/components/Flag";
 import { Icon } from "@/components/Icon";
 import { ModeEmblem } from "@/components/ModeEmblem";
+import { OwnerBadge, isOwner } from "@/components/OwnerBadge";
 import { ApiError, api, timeAgo } from "@/lib/client/api";
 import { EloChange, RatingInfo, StatsInfo } from "@/lib/client/types";
 import { MODE_INFO } from "@/lib/ai/bots";
@@ -185,6 +186,7 @@ export default function ProfilePage() {
             <h1 className={`page-title ${styles.name}`}>{profile.name}</h1>
             <p className="page-sub">
               <span className={styles.meta}>
+                {isOwner(profile) && <OwnerBadge size={20} />}
                 <Flag code={profile.country} size={16} />
                 {profile.country} · Joined {joined}
               </span>
