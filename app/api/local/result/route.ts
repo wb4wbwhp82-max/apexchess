@@ -18,6 +18,8 @@ export async function POST(req: NextRequest) {
     botId?: string;
     playerColor?: "w" | "b";
     winner?: "w" | "b" | "draw";
+    /** One id per finished game, so a retry never counts the result twice. */
+    resultId?: string;
     state?: GameState;
   };
   if (!body.mode || !MODES.includes(body.mode)) {
@@ -37,12 +39,29 @@ export async function POST(req: NextRequest) {
   const result = body.winner === "draw" ? null : body.winner === "w" || body.winner === "b" ? body.winner : null;
   const score = result === null ? 0.5 : result === playerColor ? 1 : 0;
   const now = Date.now();
+  const resultId =
+    typeof body.resultId === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(body.resultId)
+      ? body.resultId
+      : null;
 
   const outcome = await withDb((db) => {
     const profile = db.profiles.find(
       (p) => p.id === identity.profile.id && p.kind === identity.kind,
     );
     if (!profile) return null;
+    // A retry after a lost reply finds the game it already saved.
+    if (resultId) {
+      const saved = db.games.find((g) => g.id === resultId);
+      if (saved) {
+        const current = profile.ratings[body.mode!].rating;
+        return {
+          gameId: saved.id,
+          elo: saved.result?.elo?.[playerColor] ?? { before: current, after: current, delta: 0 },
+          rated: saved.rated,
+          ratings: profile.ratings,
+        };
+      }
+    }
     const before = profile.ratings[body.mode!].rating;
     let elo = { before, after: before, delta: 0 };
     if (tc.initial > 0) {
@@ -70,7 +89,7 @@ export async function POST(req: NextRequest) {
       color: botColor as "w" | "b",
     };
     const rated = tc.initial > 0;
-    const gameId = newGameId();
+    const gameId = resultId ?? newGameId();
     db.games.push({
       id: gameId,
       mode: body.mode!,

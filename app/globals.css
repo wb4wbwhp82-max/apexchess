@@ -2682,6 +2682,14 @@ p {
   color: var(--muted-2);
   font-variant-numeric: tabular-nums;
 }
+.result-retry {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  color: #f0b067;
+}
+.result-retry:hover {
+  color: #ffd08a;
+}
 .result-note {
   padding: 10px 20px;
   border-bottom: 1px solid var(--border);

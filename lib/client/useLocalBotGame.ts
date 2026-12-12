@@ -71,7 +71,11 @@ export function useLocalBotGame({
   const [error, setError] = useState<string | null>(null);
   const [resultReason, setResultReason] = useState<string | null>(null);
   const reportedRef = useRef(false);
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "failed">("idle");
+  const resultIdRef = useRef<string | null>(null);
   const [sessionKey, setSessionKey] = useState(0);
+  const sessionRef = useRef(0);
+  sessionRef.current = sessionKey;
   const [noticeClear, setNoticeClear] = useState<number | null>(null);
   const [emote, setEmote] = useState<{ color: "w" | "b"; id: string; at: number } | null>(null);
   const [takebacksLeft, setTakebacksLeft] = useState(3);
@@ -101,36 +105,78 @@ export function useLocalBotGame({
     writeBotLive({ key: liveKey, url: liveUrl, data, takebacksLeft, savedAt: Date.now() });
   }, [data, liveKey, liveUrl, ready, takebacksLeft]);
 
+  // The save is what moves the rating, so it gets a few tries. One result id
+  // per game means a retry can never add the same result twice.
+  const saveResult = useCallback(
+    async (finalState: GameState, attempt = 0, forcedId?: string) => {
+      const id =
+        forcedId ??
+        resultIdRef.current ??
+        (typeof crypto !== "undefined" && "randomUUID" in crypto
+          ? `local_${crypto.randomUUID().replace(/-/g, "")}`
+          : `local_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`);
+      resultIdRef.current = id;
+      const session = sessionRef.current;
+      setSaveState("saving");
+      try {
+        const res = await api<{ elo: EloChange; rated: boolean; gameId: string }>("/api/local/result", {
+          method: "POST",
+          body: JSON.stringify({
+            mode,
+            tcId,
+            botId: bot.id,
+            playerColor,
+            winner: finalState.status.winner ?? "draw",
+            resultId: id,
+            state: finalState,
+          }),
+        });
+        if (session !== sessionRef.current) return;
+        if (res.rated) setElo(res.elo);
+        setReplayId(res.gameId);
+        setError(null);
+        setSaveState("saved");
+      } catch {
+        if (session !== sessionRef.current) return;
+        if (attempt < 2) {
+          window.setTimeout(
+            () => void saveResult(finalState, attempt + 1, id),
+            attempt === 0 ? 800 : 2000,
+          );
+          return;
+        }
+        setSaveState("failed");
+        setError("Could not save this game. Your rating did not change.");
+      }
+    },
+    [bot.id, mode, playerColor, tcId],
+  );
+
   const finalize = useCallback(
     (finalState: GameState) => {
       if (reportedRef.current) return;
       reportedRef.current = true;
       setResultReason(null);
       const winner = finalState.status.winner;
-      recordRivalry(bot.id, winner === playerColor ? "win" : winner === null ? "draw" : "loss");
-      if (winner === playerColor) playSound("win");
-      else if (winner === null) playSound("draw");
-      else playSound("lose");
-      recordQuest({ play: true, bot: true, win: winner === playerColor });
-      api<{ elo: EloChange; rated: boolean; gameId: string }>("/api/local/result", {
-        method: "POST",
-        body: JSON.stringify({
-          mode,
-          tcId,
-          botId: bot.id,
-          playerColor,
-          winner: winner ?? "draw",
-          state: finalState,
-        }),
-      })
-        .then((res) => {
-          if (res.rated) setElo(res.elo);
-          setReplayId(res.gameId);
-        })
-        .catch(() => setError("Could not save this game to your archive."));
+      try {
+        recordRivalry(bot.id, winner === playerColor ? "win" : winner === null ? "draw" : "loss");
+        if (winner === playerColor) playSound("win");
+        else if (winner === null) playSound("draw");
+        else playSound("lose");
+        recordQuest({ play: true, bot: true, win: winner === playerColor });
+      } catch {
+        // A blocked sound or storage must never cost the rating.
+      }
+      void saveResult(finalState);
     },
-    [bot.id, mode, playerColor, tcId],
+    [bot.id, playerColor, saveResult],
   );
+
+  const retrySave = useCallback(() => {
+    const state = dataRef.current.state;
+    if (!state.status.over || saveState === "saving") return;
+    void saveResult(state);
+  }, [saveResult, saveState]);
 
   const commit = useCallback(
     (nextState: GameState, mover: "w" | "b", spent: number, replaceLast = false) => {
@@ -212,6 +258,8 @@ export function useLocalBotGame({
 
   const rematch = useCallback(() => {
     reportedRef.current = false;
+    resultIdRef.current = null;
+    setSaveState("idle");
     setElo(null);
     setResultReason(null);
     setNotice(null);
@@ -386,6 +434,8 @@ export function useLocalBotGame({
     busy: false,
     notice,
     eloOutcome: elo,
+    saveState,
+    retrySave,
     playMove,
     chooseMutation,
     resign,

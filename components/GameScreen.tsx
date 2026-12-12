@@ -99,6 +99,9 @@ export function GameScreen({ controller, bot }: { controller: GameController; bo
   const eloBefore = eloChange?.before;
   useEffect(() => {
     if (game.status !== "over") return;
+    // A local game reports its result after the board ends. Wait for that
+    // answer, so a profile load with the old rating cannot win the race.
+    if (game.source === "bot" && eloAfter == null) return;
     if (eloAfter != null) applyRating(game.mode, eloAfter, eloBefore != null ? eloAfter - eloBefore : 0);
     void refresh();
     // The profile write can land just after the game view. Check once more.

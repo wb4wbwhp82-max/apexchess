@@ -25,6 +25,9 @@ export interface GameController {
   sendEmote?: (id: string) => void;
   /** Server game id for saved replay links. */
   replayId?: string | null;
+  /** Local games send the result after the game ends. The panel shows its progress. */
+  saveState?: "idle" | "saving" | "saved" | "failed";
+  retrySave?: () => void;
   /** A suggested move. Only practice games offer this. */
   hint?: () => Promise<Move | null>;
 }

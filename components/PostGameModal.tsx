@@ -140,8 +140,14 @@ export function PostGameModal({
         <div className="result-side">
           {elo ? (
             <AnimatedElo elo={elo} />
+          ) : game.rated && controller.saveState === "saving" ? (
+            <span className="result-meta">Saving rating…</span>
+          ) : game.rated && controller.saveState === "failed" ? (
+            <button className="result-meta result-retry" onClick={controller.retrySave}>
+              Rating not saved. Retry
+            </button>
           ) : (
-            <span className="result-meta">{game.rated ? "Rating updated" : "Unrated game"}</span>
+            <span className="result-meta">{game.rated ? "Rated game" : "Unrated game"}</span>
           )}
           <span className="result-meta">
             {game.rated ? "Rated" : "Unrated"} · {fullMoves} {fullMoves === 1 ? "move" : "moves"}
