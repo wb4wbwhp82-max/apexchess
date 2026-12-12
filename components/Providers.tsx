@@ -5,6 +5,7 @@ import { api, getGuestId, getGuestName, setGuestName } from "@/lib/client/api";
 import { MeResponse, PublicProfile } from "@/lib/client/types";
 import { setSoundEnabled } from "@/lib/client/sound";
 import { CoachId, DEFAULT_COACH } from "@/lib/coaches";
+import { Mode } from "@/lib/engine/types";
 
 export type BoardTheme =
   | "green"
@@ -67,6 +68,7 @@ interface SessionValue {
   isUser: boolean;
   countries: string[];
   refresh: () => Promise<void>;
+  applyRating: (mode: Mode, rating: number) => void;
   logout: () => Promise<void>;
   updateProfile: (patch: { name?: string; country?: string; avatar?: string | null }) => Promise<void>;
   authOpen: boolean;
@@ -117,6 +119,40 @@ export function Providers({ children }: { children: React.ReactNode }) {
     void refresh();
   }, [refresh]);
 
+  // Show the new Elo as soon as the game says it changed. The server result is
+  // the source of truth, so the header does not wait for the next profile load.
+  const applyRating = useCallback((mode: Mode, rating: number) => {
+    setProfile((p) => {
+      if (!p) return p;
+      const current = p.ratings[mode];
+      if (!current || current.rating === rating) return p;
+      return { ...p, ratings: { ...p.ratings, [mode]: { ...current, rating } } };
+    });
+  }, []);
+
+  // Another tab may have finished a rated game. Refresh this one when it is
+  // shown again, but not more than once every 20 seconds.
+  useEffect(() => {
+    let last = 0;
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      if (Date.now() - last < 20_000) return;
+      last = Date.now();
+      void refresh();
+    };
+    const onWin = (event: StorageEvent) => {
+      if (event.key === "apex.win") void refresh();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
+    window.addEventListener("storage", onWin);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
+      window.removeEventListener("storage", onWin);
+    };
+  }, [refresh]);
+
   const logout = useCallback(async () => {
     await api("/api/auth/logout", { method: "POST" }).catch(() => undefined);
     setProfile(null);
@@ -141,13 +177,14 @@ export function Providers({ children }: { children: React.ReactNode }) {
       isUser: profile?.kind === "user",
       countries,
       refresh,
+      applyRating,
       logout,
       updateProfile,
       authOpen,
       openAuth: () => setAuthOpen(true),
       closeAuth: () => setAuthOpen(false),
     }),
-    [profile, loading, countries, refresh, logout, updateProfile, authOpen],
+    [profile, loading, countries, refresh, applyRating, logout, updateProfile, authOpen],
   );
 
   // settings

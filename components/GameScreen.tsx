@@ -28,7 +28,7 @@ export function GameScreen({ controller, bot }: { controller: GameController; bo
   const game = controller.game;
   const info = modeInfo(game.mode);
   const settings = useSettings().settings;
-  const { profile, refresh } = useSession();
+  const { profile, refresh, applyRating } = useSession();
   const router = useRouter();
 
   const you = game.you;
@@ -94,9 +94,15 @@ export function GameScreen({ controller, bot }: { controller: GameController; bo
     if (followRef.current) setViewPly(game.state.moves.length);
   }, [game.state.moves.length]);
 
+  const eloAfter = game.you ? game.result?.elo?.[game.you]?.after : undefined;
   useEffect(() => {
-    if (game.status === "over") void refresh();
-  }, [game.status, refresh]);
+    if (game.status !== "over") return;
+    if (eloAfter != null) applyRating(game.mode, eloAfter);
+    void refresh();
+    // The profile write can land just after the game view. Check once more.
+    const retry = window.setTimeout(() => void refresh(), 2500);
+    return () => window.clearTimeout(retry);
+  }, [game.status, game.mode, eloAfter, applyRating, refresh]);
 
   // A hint belongs to one position only.
   useEffect(() => {
