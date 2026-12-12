@@ -73,6 +73,7 @@ export function useLocalBotGame({
   const reportedRef = useRef(false);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "failed">("idle");
   const resultIdRef = useRef<string | null>(null);
+  const mutationChoicesRef = useRef<{ after: number; choice: "keep" | "replace" }[]>([]);
   const [sessionKey, setSessionKey] = useState(0);
   const sessionRef = useRef(0);
   sessionRef.current = sessionKey;
@@ -126,9 +127,9 @@ export function useLocalBotGame({
             tcId,
             botId: bot.id,
             playerColor,
-            winner: finalState.status.winner ?? "draw",
             resultId: id,
             state: finalState,
+            mutations: mutationChoicesRef.current,
           }),
         });
         if (session !== sessionRef.current) return;
@@ -220,6 +221,10 @@ export function useLocalBotGame({
     (choice: "keep" | "replace") => {
       const d = dataRef.current;
       if (!d.state.pending) return;
+      mutationChoicesRef.current = [
+        ...mutationChoicesRef.current,
+        { after: d.state.moves.length, choice },
+      ];
       const next = resolveMutation(d.state, choice);
       playSound(choice === "replace" ? "mutate" : "notify");
       commit(next, d.state.pending.color, Date.now() - d.lastAt, true);
@@ -259,6 +264,7 @@ export function useLocalBotGame({
   const rematch = useCallback(() => {
     reportedRef.current = false;
     resultIdRef.current = null;
+    mutationChoicesRef.current = [];
     setSaveState("idle");
     setElo(null);
     setResultReason(null);
@@ -288,6 +294,9 @@ export function useLocalBotGame({
     if (idx < 0) return;
     const target = d.frames[idx];
     if (!target) return;
+    mutationChoicesRef.current = mutationChoicesRef.current.filter(
+      (m) => m.after <= target.moves.length,
+    );
     setData((prev) => ({
       ...prev,
       state: target,

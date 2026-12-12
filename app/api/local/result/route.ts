@@ -5,6 +5,7 @@ import { GameState, Mode } from "@/lib/engine/types";
 import { timeControlById, botById } from "@/lib/ai/bots";
 import { settleProfile } from "@/lib/server/elo";
 import { isFreeResign, newGameId } from "@/lib/server/games";
+import { MutationChoice, verifyBotGame } from "@/lib/server/verifyBotGame";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,10 +18,10 @@ export async function POST(req: NextRequest) {
     tcId?: string;
     botId?: string;
     playerColor?: "w" | "b";
-    winner?: "w" | "b" | "draw";
     /** One id per finished game, so a retry never counts the result twice. */
     resultId?: string;
     state?: GameState;
+    mutations?: MutationChoice[];
   };
   if (!body.mode || !MODES.includes(body.mode)) {
     return NextResponse.json({ error: "Unknown mode" }, { status: 400 });
@@ -36,7 +37,20 @@ export async function POST(req: NextRequest) {
   const bot = botById(body.botId ?? "");
   const playerColor: "w" | "b" = body.playerColor === "b" ? "b" : "w";
   const botColor = playerColor === "w" ? "b" : "w";
-  const result = body.winner === "draw" ? null : body.winner === "w" || body.winner === "b" ? body.winner : null;
+
+  // The browser sends the game. The server replays it and finds the result
+  // itself, so a forged winner field cannot move the rating.
+  const verified = verifyBotGame({
+    mode: body.mode,
+    claimed: body.state,
+    botColor,
+    mutations: body.mutations ?? [],
+  });
+  if ("error" in verified) {
+    return NextResponse.json({ error: verified.error }, { status: 400 });
+  }
+  const finalState = verified.state;
+  const result = finalState.status.winner;
   const score = result === null ? 0.5 : result === playerColor ? 1 : 0;
   const now = Date.now();
   const resultId =
@@ -53,6 +67,10 @@ export async function POST(req: NextRequest) {
     if (resultId) {
       const saved = db.games.find((g) => g.id === resultId);
       if (saved) {
+        const mine =
+          saved.source === "bot" &&
+          (saved.players.w.id === profile.id || saved.players.b.id === profile.id);
+        if (!mine) return { conflict: true as const };
         const current = profile.ratings[body.mode!].rating;
         return {
           gameId: saved.id,
@@ -67,7 +85,7 @@ export async function POST(req: NextRequest) {
     if (tc.initial > 0) {
       // A resignation before any capture keeps the rating for both sides.
       const settled = settleProfile(profile, body.mode!, bot.elo, score as 0 | 0.5 | 1, {
-        free: isFreeResign(body.state!),
+        free: isFreeResign(finalState),
       });
       elo = settled.outcome;
     }
@@ -101,7 +119,7 @@ export async function POST(req: NextRequest) {
         w: playerColor === "w" ? player : opponent,
         b: playerColor === "b" ? player : opponent,
       },
-      state: body.state!,
+      state: finalState,
       clocks: { w: 0, b: 0 },
       lastAt: now,
       status: "over",
@@ -109,7 +127,7 @@ export async function POST(req: NextRequest) {
       finishedAt: now,
       result: {
         winner: result,
-        reason: body.state!.status.reason ?? (result === null ? "agreement" : "checkmate"),
+        reason: finalState.status.reason ?? (result === null ? "agreement" : "checkmate"),
         elo: rated ? { [playerColor]: elo } : undefined,
       },
       source: "bot",
@@ -118,5 +136,8 @@ export async function POST(req: NextRequest) {
   });
 
   if (!outcome) return NextResponse.json({ error: "Profile not found" }, { status: 404 });
+  if ("conflict" in outcome) {
+    return NextResponse.json({ error: "That game id belongs to another game." }, { status: 409 });
+  }
   return NextResponse.json(outcome);
 }

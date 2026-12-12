@@ -5843,3 +5843,36 @@ p {
 .pname .owner-badge {
   margin: 0 -1px;
 }
+
+/* Installable phone app: keep bars clear of the notch and the home bar. */
+@supports (padding: env(safe-area-inset-bottom)) {
+  .topbar {
+    height: calc(var(--topbar) + env(safe-area-inset-top));
+    padding-top: env(safe-area-inset-top);
+  }
+  @media (max-width: 640px) {
+    .sidebar {
+      height: calc(58px + env(safe-area-inset-bottom));
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .app-main {
+      padding-bottom: calc(58px + env(safe-area-inset-bottom));
+    }
+    .content {
+      padding-bottom: calc(48px + env(safe-area-inset-bottom));
+    }
+  }
+}
+@media (display-mode: standalone) {
+  body {
+    overscroll-behavior-y: none;
+  }
+  @media (max-width: 640px) {
+    .content {
+      padding-top: 12px;
+    }
+    .game-layout {
+      gap: 12px;
+    }
+  }
+}
