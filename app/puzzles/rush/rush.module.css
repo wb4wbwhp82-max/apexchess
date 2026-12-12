@@ -1,0 +1,172 @@
+.hud {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.stat {
+  flex: 1 1 130px;
+  min-width: 108px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #2b2926;
+}
+
+.label {
+  color: var(--muted-2);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.value {
+  color: var(--text);
+  font-size: 22px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.low {
+  border-color: rgba(217, 84, 77, 0.55);
+  background: rgba(217, 84, 77, 0.08);
+}
+
+.low .value {
+  color: #f08b84;
+  animation: rushPulse 1s infinite;
+}
+
+@keyframes rushPulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.startCard,
+.resultCard {
+  text-align: center;
+}
+
+.bigClock {
+  color: var(--green);
+  font-size: 48px;
+  font-weight: 900;
+  letter-spacing: -2px;
+  line-height: 1;
+  margin: 4px 0 8px;
+}
+
+.resultCard .bigClock {
+  color: var(--text);
+}
+
+.startCard h2,
+.resultCard h2 {
+  font-size: 24px;
+  letter-spacing: -0.4px;
+  margin-bottom: 6px;
+}
+
+.startCard p,
+.resultCard p {
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.55;
+  margin-bottom: 14px;
+}
+
+.bestRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: #2f2c29;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.bestRow b {
+  color: var(--text);
+}
+
+.meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 10px 0;
+  padding: 10px 0;
+  border-top: 1px solid var(--border-soft);
+  border-bottom: 1px solid var(--border-soft);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.meta b {
+  color: var(--text);
+}
+
+.rules {
+  display: grid;
+  gap: 7px;
+  margin: 6px 0 0;
+  padding-left: 17px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.rules li::marker {
+  color: var(--green);
+  font-weight: 700;
+}
+
+.boardPlaceholder {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  background: #2b2926;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+@media (max-width: 700px) {
+  .hud {
+    gap: 7px;
+  }
+
+  .stat {
+    flex: 1 1 calc(50% - 7px);
+    min-width: 0;
+    padding: 9px 11px;
+  }
+
+  .value {
+    font-size: 18px;
+  }
+
+  .bigClock {
+    font-size: 40px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .low .value {
+    animation: none;
+  }
+}

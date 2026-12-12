@@ -1,0 +1,139 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { Avatar } from "@/components/Avatar";
+import { Flag } from "@/components/Flag";
+import { Icon } from "@/components/Icon";
+import { ModeEmblem } from "@/components/ModeEmblem";
+import { api } from "@/lib/client/api";
+import { LeaderboardRow } from "@/lib/client/types";
+import { MODE_INFO } from "@/lib/ai/bots";
+import { Mode } from "@/lib/engine/types";
+
+export default function LeaderboardPage() {
+  const [mode, setMode] = useState<Mode>("standard");
+  const [rows, setRows] = useState<LeaderboardRow[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let stop = false;
+    setLoading(true);
+    api<{ rows: LeaderboardRow[] }>(`/api/leaderboard?mode=${mode}`)
+      .then((res) => {
+        if (!stop) setRows(res.rows);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (!stop) setLoading(false);
+      });
+    return () => {
+      stop = true;
+    };
+  }, [mode]);
+
+  const info = MODE_INFO.find((m) => m.id === mode)!;
+
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <div className="eyebrow">Top players</div>
+          <h1 className="page-title">Leaderboard</h1>
+          <p className="page-sub">
+            Four ratings, one for each mode. Everyone starts at 500. The more games you play, the less each
+            result moves your rating.
+          </p>
+        </div>
+        <span className="chip chip-green">
+          <Icon name="trophy" size={13} /> {info.name}
+        </span>
+      </div>
+
+      <div className="panel mode-tabs" style={{ padding: 6, display: "inline-flex", gap: 2, marginBottom: 16 }}>
+        {MODE_INFO.map((m) => (
+          <button
+            key={m.id}
+            className={`tc-tab${mode === m.id ? " active" : ""}`}
+            style={{ borderBottom: 0, borderRadius: 5, padding: "8px 14px", marginBottom: 0 }}
+            onClick={() => setMode(m.id)}
+          >
+            <ModeEmblem mode={m.id} size={20} flat />
+            {m.short}
+          </button>
+        ))}
+      </div>
+
+      <div className="card">
+        <div className="card-head">
+          <span className="card-title">{info.name} standings</span>
+          <span className="small muted">
+            {rows.length} player{rows.length === 1 ? "" : "s"}
+          </span>
+        </div>
+        {rows.length === 0 && loading ? (
+          <div className="empty-state">Loading players…</div>
+        ) : (
+          <div style={{ overflowX: "auto" }}>
+            <table className="table">
+              <thead>
+                <tr>
+                  <th style={{ width: 54 }}>#</th>
+                  <th>Player</th>
+                  <th>Rating</th>
+                  <th>Games</th>
+                  <th>W / D / L</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row, i) => (
+                  <tr key={`${row.kind}-${row.id}`}>
+                    <td>
+                      <span className={`rank-num${i < 3 ? " top" : ""}`}>{i + 1}</span>
+                    </td>
+                    <td>
+                      <Link href={`/profile/${row.id}`} className="player-cell">
+                        <Avatar
+                          name={row.name}
+                          size={30}
+                          kind={row.kind}
+                          accent="#81b64c"
+                          src={row.avatar}
+                          rating={row.rating}
+                        />
+                        <Flag code={row.country} size={16} />
+                        <span className="nm">{row.name}</span>
+                        {(row.streak ?? 0) >= 2 && (
+                          <span className="streak-chip" title={`${row.streak} wins in a row`}>
+                            <Icon name="flame" size={11} /> {row.streak}
+                          </span>
+                        )}
+                      </Link>
+                    </td>
+                    <td style={{ fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>{row.rating}</td>
+                    <td className="muted">{row.games}</td>
+                    <td className="wl">
+                      {row.wins} / {row.draws} / {row.losses}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {!loading && rows.length === 0 && (
+          <div className="empty-state">
+            <h3>No players yet</h3>
+            <p>Win a game to put your name on it.</p>
+            <Link href="/" className="btn btn-primary btn-sm" style={{ marginTop: 12 }}>
+              Play now
+            </Link>
+          </div>
+        )}
+      </div>
+      <p className="small muted" style={{ marginTop: 12 }}>
+        Members only. Ratings change only in rated games with a clock. A draw never lowers your rating.
+      </p>
+    </>
+  );
+}

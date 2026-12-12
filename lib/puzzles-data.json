@@ -1,0 +1,315 @@
+[
+  {
+    "id": 1,
+    "mode": "mutate",
+    "name": "Fusion Mate",
+    "subtitle": "White to move · mate in 2",
+    "pieces": [
+      {
+        "sq": "a4",
+        "color": "w",
+        "kind": "k",
+        "muts": []
+      },
+      {
+        "sq": "d5",
+        "color": "w",
+        "kind": "r",
+        "muts": [
+          [
+            "N"
+          ]
+        ]
+      },
+      {
+        "sq": "g6",
+        "color": "b",
+        "kind": "k",
+        "muts": []
+      },
+      {
+        "sq": "f8",
+        "color": "w",
+        "kind": "q",
+        "muts": []
+      }
+    ],
+    "voids": [],
+    "key": {
+      "from": "a4",
+      "to": "b4"
+    },
+    "defense": {
+      "from": "g6",
+      "to": "h7"
+    },
+    "mate": {
+      "from": "d5",
+      "to": "g5"
+    },
+    "hint": "a4",
+    "shareTag": "Mutant Chess Daily"
+  },
+  {
+    "id": 2,
+    "mode": "mutate",
+    "name": "Mutant Fork",
+    "subtitle": "White to move · mate in 2",
+    "pieces": [
+      {
+        "sq": "c1",
+        "color": "w",
+        "kind": "q",
+        "muts": []
+      },
+      {
+        "sq": "a3",
+        "color": "w",
+        "kind": "k",
+        "muts": []
+      },
+      {
+        "sq": "e4",
+        "color": "b",
+        "kind": "k",
+        "muts": []
+      },
+      {
+        "sq": "b5",
+        "color": "w",
+        "kind": "r",
+        "muts": [
+          [
+            "N"
+          ]
+        ]
+      }
+    ],
+    "voids": [],
+    "key": {
+      "from": "c1",
+      "to": "d2"
+    },
+    "defense": {
+      "from": "e4",
+      "to": "f3"
+    },
+    "mate": {
+      "from": "b5",
+      "to": "g5"
+    },
+    "hint": "c1",
+    "shareTag": "Mutant Chess Daily"
+  },
+  {
+    "id": 3,
+    "mode": "mutate",
+    "name": "Knighted Tower",
+    "subtitle": "White to move · mate in 2",
+    "pieces": [
+      {
+        "sq": "e1",
+        "color": "w",
+        "kind": "k",
+        "muts": []
+      },
+      {
+        "sq": "a5",
+        "color": "w",
+        "kind": "r",
+        "muts": [
+          [
+            "N"
+          ]
+        ]
+      },
+      {
+        "sq": "f6",
+        "color": "w",
+        "kind": "q",
+        "muts": []
+      },
+      {
+        "sq": "b7",
+        "color": "b",
+        "kind": "p",
+        "muts": []
+      },
+      {
+        "sq": "d7",
+        "color": "b",
+        "kind": "k",
+        "muts": []
+      }
+    ],
+    "voids": [],
+    "key": {
+      "from": "a5",
+      "to": "b7"
+    },
+    "defense": {
+      "from": "d7",
+      "to": "e8"
+    },
+    "mate": {
+      "from": "f6",
+      "to": "h8"
+    },
+    "hint": "a5",
+    "shareTag": "Mutant Chess Daily"
+  },
+  {
+    "id": 4,
+    "mode": "mutate",
+    "name": "Absorb and Mate",
+    "subtitle": "White to move · mate in 2",
+    "pieces": [
+      {
+        "sq": "e4",
+        "color": "w",
+        "kind": "k",
+        "muts": []
+      },
+      {
+        "sq": "h4",
+        "color": "b",
+        "kind": "k",
+        "muts": []
+      },
+      {
+        "sq": "g5",
+        "color": "w",
+        "kind": "r",
+        "muts": [
+          [
+            "N"
+          ],
+          [
+            "P"
+          ]
+        ]
+      },
+      {
+        "sq": "c7",
+        "color": "b",
+        "kind": "n",
+        "muts": []
+      },
+      {
+        "sq": "e7",
+        "color": "w",
+        "kind": "q",
+        "muts": []
+      }
+    ],
+    "voids": [],
+    "key": {
+      "from": "e7",
+      "to": "c7"
+    },
+    "defense": {
+      "from": "h4",
+      "to": "g5"
+    },
+    "mate": {
+      "from": "c7",
+      "to": "f4"
+    },
+    "hint": "e7",
+    "shareTag": "Mutant Chess Daily"
+  },
+  {
+    "id": 5,
+    "mode": "shrink",
+    "name": "Sector Nine",
+    "subtitle": "White to move · mate in 2 · shrinking 10×10 board",
+    "pieces": [
+      {
+        "sq": "f2",
+        "color": "w",
+        "kind": "k",
+        "muts": []
+      },
+      {
+        "sq": "b6",
+        "color": "w",
+        "kind": "r",
+        "muts": [
+          [
+            "N"
+          ]
+        ]
+      },
+      {
+        "sq": "g7",
+        "color": "w",
+        "kind": "q",
+        "muts": []
+      },
+      {
+        "sq": "c8",
+        "color": "b",
+        "kind": "p",
+        "muts": []
+      },
+      {
+        "sq": "e8",
+        "color": "b",
+        "kind": "k",
+        "muts": []
+      }
+    ],
+    "voids": [
+      "a1",
+      "b1",
+      "c1",
+      "d1",
+      "e1",
+      "f1",
+      "g1",
+      "h1",
+      "i1",
+      "j1",
+      "a2",
+      "j2",
+      "a3",
+      "j3",
+      "a4",
+      "j4",
+      "a5",
+      "j5",
+      "a6",
+      "j6",
+      "a7",
+      "j7",
+      "a8",
+      "j8",
+      "a9",
+      "j9",
+      "a10",
+      "b10",
+      "c10",
+      "d10",
+      "e10",
+      "f10",
+      "g10",
+      "h10",
+      "i10",
+      "j10"
+    ],
+    "key": {
+      "from": "b6",
+      "to": "c8"
+    },
+    "defense": {
+      "from": "e8",
+      "to": "f9"
+    },
+    "mate": {
+      "from": "g7",
+      "to": "i9"
+    },
+    "hint": "b6",
+    "shareTag": "Shrink-Zone Daily"
+  }
+]

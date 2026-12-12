@@ -1,0 +1,280 @@
+.head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.identity {
+  min-width: 0;
+}
+
+.name {
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.headActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.statBar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.stat {
+  padding: 2px 4px;
+}
+
+.stat b {
+  display: block;
+  font-size: 23px;
+  font-weight: 900;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat span {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted-2);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.modeGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.modeCard {
+  display: block;
+  width: 100%;
+  text-align: left;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+}
+
+.modeCard:hover {
+  border-color: #5f5a53;
+  transform: translateY(-1px);
+}
+
+.modeCard.modeCardActive {
+  border-color: rgba(129, 182, 76, 0.65);
+  background: linear-gradient(160deg, rgba(129, 182, 76, 0.12), var(--panel-2));
+  box-shadow: inset 0 0 0 1px rgba(129, 182, 76, 0.18);
+}
+
+.modeTop {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.modeName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+.modeRating {
+  margin-left: auto;
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.modeMeta {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 9px;
+  color: var(--muted);
+  font-size: 10.5px;
+}
+
+.graphCard {
+  margin-bottom: 16px;
+}
+
+.graphHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.spark {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 1px;
+  color: var(--muted-2);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.emptyGraph {
+  margin-top: 6px;
+  padding: 26px 16px;
+  border: 1px dashed var(--border);
+  border-radius: 7px;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.tableWrap {
+  overflow-x: auto;
+}
+
+.gamesTable {
+  min-width: 680px;
+}
+
+.gameRow {
+  cursor: pointer;
+}
+
+.gameRow:hover {
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.gameRow:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: -2px;
+}
+
+.modeCell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.date {
+  color: var(--muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.up {
+  color: #a4dc72;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.down {
+  color: #e08b85;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.emptyGames {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  padding: 28px 16px;
+  text-align: center;
+}
+
+.emptyGames b {
+  font-size: 14px;
+}
+
+.emptyGames span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.centerState {
+  max-width: 520px;
+  margin: 36px auto;
+  padding: 30px 22px;
+  text-align: center;
+}
+
+.stateIcon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 12px;
+  border-radius: 50%;
+  background: var(--green-dim);
+  color: var(--green);
+}
+
+.centerState h1 {
+  font-size: 22px;
+  margin-bottom: 6px;
+}
+
+.centerState p {
+  margin-bottom: 16px;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+@media (max-width: 1000px) {
+  .modeGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .head {
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .headActions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .statBar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 460px) {
+  .modeGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .modeMeta {
+    font-size: 11px;
+  }
+}

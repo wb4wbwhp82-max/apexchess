@@ -1,0 +1,748 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Icon } from "@/components/Icon";
+import { ModeEmblem } from "@/components/ModeEmblem";
+import { Modal } from "@/components/Modal";
+import { Avatar } from "@/components/Avatar";
+import { Flag } from "@/components/Flag";
+import { PieceSvg } from "@/components/Pieces";
+import { questsDone, useQuests } from "@/lib/client/quests";
+import { useSession, useToast } from "@/components/Providers";
+import { BOTS, MODE_INFO, TIME_CONTROLS, modeInfo, timeControlById } from "@/lib/ai/bots";
+import { Mode } from "@/lib/engine/types";
+import { api } from "@/lib/client/api";
+import { copyText } from "@/lib/client/clipboard";
+import { LeaderboardRow } from "@/lib/client/types";
+import { dailyPuzzle, puzzleNumberForToday } from "@/lib/puzzles";
+import { readBotLive } from "@/lib/client/liveGame";
+
+const MODE_FEATURES: Record<Mode, string[]> = {
+  standard: ["Classic rules"],
+  mutate: ["Copy moves"],
+  shrink: ["Board shrinks"],
+  royale: ["Both twists"],
+};
+
+const CATEGORIES = [
+  { id: "bullet", label: "Bullet" },
+  { id: "blitz", label: "Blitz" },
+  { id: "rapid", label: "Rapid" },
+  { id: "unlimited", label: "Unlimited" },
+] as const;
+
+type QueueState = { status: "waiting"; since: number; waitMs: number };
+
+type ActiveGame = {
+  id: string;
+  mode: Mode;
+  tcId: string;
+  rated: boolean;
+  moves: number;
+  turn: "w" | "b";
+  you: "w" | "b";
+  opponent: { name: string; rating: number; country: string };
+  lastAt: number;
+};
+
+export default function PlayPage() {
+  const { profile, loading, openAuth } = useSession();
+  const { showToast } = useToast();
+  const router = useRouter();
+  const [mode, setMode] = useState<Mode>("standard");
+  const [tcId, setTcId] = useState("5+0");
+  const [queue, setQueue] = useState<QueueState | null>(null);
+  const [queueError, setQueueError] = useState<string | null>(null);
+  const [now, setNow] = useState(Date.now());
+  const [challengeOpen, setChallengeOpen] = useState(false);
+  const [leaders, setLeaders] = useState<LeaderboardRow[]>([]);
+  const [liveGames, setLiveGames] = useState<ActiveGame[]>([]);
+
+  const tc = useMemo(() => timeControlById(tcId), [tcId]);
+  const category = tc.category;
+  const info = modeInfo(mode);
+  const rating = profile?.ratings[mode].rating ?? 500;
+  const games = profile?.ratings[mode].games ?? 0;
+  const daily = useMemo(() => dailyPuzzle(), []);
+  const dailyNumber = useMemo(() => puzzleNumberForToday(), []);
+  const botFallback = useMemo(() => {
+    return BOTS.reduce((best, b) =>
+      Math.abs(b.elo - rating) < Math.abs(best.elo - rating) ? b : best,
+    );
+  }, [rating]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const saved = window.localStorage.getItem("apex.play.tc");
+    if (saved && TIME_CONTROLS.some((t) => t.id === saved)) setTcId(saved);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") window.localStorage.setItem("apex.play.tc", tcId);
+  }, [tcId]);
+
+  useEffect(() => {
+    let stop = false;
+    api<{ rows: LeaderboardRow[] }>(`/api/leaderboard?mode=${mode}`)
+      .then((res) => {
+        if (!stop) setLeaders(res.rows.slice(0, 5));
+      })
+      .catch(() => undefined);
+    return () => {
+      stop = true;
+    };
+  }, [mode]);
+
+  useEffect(() => {
+    if (!queue) return;
+    const tick = window.setInterval(() => setNow(Date.now()), 500);
+    return () => window.clearInterval(tick);
+  }, [queue]);
+
+  // On a refresh, go straight back to the live game: a PvP game first, then a bot game.
+  const resumeRef = useRef(false);
+  useEffect(() => {
+    let stop = false;
+    const load = () => {
+      api<{ games: ActiveGame[] }>("/api/games/active")
+        .then((res) => {
+          if (stop) return;
+          setLiveGames(res.games);
+          if (resumeRef.current) return;
+          if (res.games[0]) {
+            resumeRef.current = true;
+            router.replace(`/game/${res.games[0].id}`);
+            return;
+          }
+          const bot = readBotLive();
+          if (bot) {
+            resumeRef.current = true;
+            router.replace(bot.url);
+          }
+        })
+        .catch(() => undefined);
+    };
+    load();
+    const id = window.setInterval(load, 15_000);
+    return () => {
+      stop = true;
+      window.clearInterval(id);
+    };
+  }, [router]);
+
+  const modesRef = useRef<HTMLDivElement>(null);
+  const pollRef = useRef(false);
+
+  const scrollToModes = useCallback(() => {
+    modesRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, []);
+  useEffect(() => {
+    if (!queue) return;
+    if (pollRef.current) return;
+    pollRef.current = true;
+    const id = window.setInterval(async () => {
+      try {
+        const res = await api<{ status: string; gameId?: string; since?: number; waitMs?: number }>(
+          `/api/queue?mode=${mode}&tcId=${tcId}`,
+        );
+        if (res.status === "matched" && res.gameId) {
+          window.clearInterval(id);
+          router.push(`/game/${res.gameId}`);
+          return;
+        }
+        if (res.status === "idle") {
+          setQueue(null);
+          setQueueError("The queue closed. Try again.");
+        } else if (res.status === "waiting") {
+          setQueue((prev) =>
+            prev
+              ? { status: "waiting", since: res.since ?? prev.since, waitMs: res.waitMs ?? 0 }
+              : prev,
+          );
+        }
+      } catch {
+        // Keep polling; transient errors are fine.
+      }
+    }, 700);
+    return () => {
+      window.clearInterval(id);
+      pollRef.current = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queue !== null, mode, tcId, router]);
+
+  const startQueue = useCallback(async () => {
+    if (!profile) return;
+    if (tc.category === "unlimited") {
+      router.push(`/bots?mode=${mode}`);
+      return;
+    }
+    setQueueError(null);
+    setQueue({ status: "waiting", since: Date.now(), waitMs: 0 });
+    try {
+      const res = await api<{ status: string; gameId?: string; since?: number; waitMs?: number }>(
+        "/api/queue",
+        { method: "POST", body: JSON.stringify({ mode, tcId }) },
+      );
+      if (res.status === "matched" && res.gameId) {
+        router.push(`/game/${res.gameId}`);
+        return;
+      }
+      setQueue({ status: "waiting", since: res.since ?? Date.now(), waitMs: res.waitMs ?? 0 });
+    } catch (err) {
+      setQueue(null);
+      setQueueError(err instanceof Error ? err.message : "Could not join the queue.");
+    }
+  }, [mode, profile, router, tc.category, tcId]);
+
+  const cancelQueue = useCallback(async () => {
+    setQueue(null);
+    setQueueError(null);
+    await api("/api/queue", { method: "DELETE" }).catch(() => undefined);
+  }, []);
+
+  const playBotFallback = useCallback(async () => {
+    await api("/api/queue", { method: "DELETE" }).catch(() => undefined);
+    setQueue(null);
+    router.push(`/bot/${botFallback.id}?mode=${mode}&tc=${encodeURIComponent(tcId)}&color=random`);
+  }, [botFallback.id, mode, router, tcId]);
+
+  const elapsed = queue ? Math.max(0, now - queue.since) : 0;
+  const showBotOffer = elapsed >= 10000;
+
+  const dailyStreak = useMemo(() => {
+    if (typeof window === "undefined") return 0;
+    try {
+      const raw = window.localStorage.getItem("apex.puzzle.streak");
+      if (!raw) return 0;
+      const parsed = JSON.parse(raw) as { count?: number };
+      return parsed.count ?? 0;
+    } catch {
+      return 0;
+    }
+  }, []);
+
+  return (
+    <>
+      <section className="arena-hero" aria-label="Welcome">
+        <div className="hero-copy">
+          <div className="eyebrow">ApexChess arena</div>
+          <h1 className="hero-title">
+            {profile?.kind === "user" ? `Welcome back, ${profile.name}` : "Welcome to ApexChess"}
+          </h1>
+          <p className="hero-sub">
+            Four ways to play. Classic chess, capture to copy movement, or a 10×10 arena that shrinks
+            ring by ring.
+          </p>
+          <div className="hero-actions">
+            <button className="btn btn-primary btn-lg" onClick={startQueue} disabled={!profile || loading}>
+              <Icon name="play" size={16} filled /> Quick match
+            </button>
+            <Link className="btn btn-secondary btn-lg" href="/bots">
+              <Icon name="bot" size={17} /> Play a bot
+            </Link>
+            <Link className="btn btn-secondary btn-lg" href="/learn">
+              <Icon name="book" size={17} /> Learn chess
+            </Link>
+          </div>
+          <div className="hero-stats">
+            <div className="hero-stat">
+              <b>{loading ? "…" : rating}</b>
+              <span>{info.short} Elo</span>
+            </div>
+            <div className="hero-stat">
+              <b>{games}</b>
+              <span>rated games</span>
+            </div>
+            <div className="hero-stat">
+              <b className="hero-streak">
+                <Icon name="flame" size={14} /> {profile?.streak ?? 0}
+              </b>
+              <span>win streak</span>
+            </div>
+            <div className="hero-stat">
+              <b>{profile?.kind === "guest" ? "Guest" : "Member"}</b>
+              <span>account</span>
+            </div>
+            {profile?.kind === "guest" && (
+              <button className="hero-save" onClick={openAuth}>
+                Sign up to save rating
+                <Icon name="chevronRight" size={12} />
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="hero-feature" data-mode={mode}>
+          <div className="hero-orbit" aria-hidden="true" />
+          <ModeEmblem mode={mode} size={96} className="hero-emblem" />
+          <div className="hf-copy">
+            <div className="hf-name">{info.name}</div>
+            <div className="hf-tag">{info.tagline}</div>
+          </div>
+          <div className="hf-tags">
+            <span className="chip">
+              {info.size}×{info.size} board
+            </span>
+            <span className="chip">{MODE_FEATURES[mode][0]}</span>
+          </div>
+          <button className="hf-switch" onClick={scrollToModes}>
+            Change mode <Icon name="chevronDown" size={12} />
+          </button>
+        </div>
+        <div className="hero-pieces" aria-hidden="true">
+          <span className="hp hp-1"><PieceSvg kind="n" color="w" /></span>
+          <span className="hp hp-2"><PieceSvg kind="q" color="b" /></span>
+          <span className="hp hp-3"><PieceSvg kind="p" color="w" /></span>
+        </div>
+      </section>
+
+      <div className="section-head" ref={modesRef}>
+        <div>
+          <h2 className="section-title">Pick a mode</h2>
+          <p className="small muted">Each mode has its own rating.</p>
+        </div>
+        <span className="chip chip-green">
+          <Icon name="check" size={12} /> {info.short} selected
+        </span>
+      </div>
+
+      <div className="play-grid">
+        <div>
+          <div className="mode-grid">
+            {MODE_INFO.map((m) => (
+              <button
+                key={m.id}
+                className={`mode-card${mode === m.id ? " selected" : ""}`}
+                data-mode={m.id}
+                onClick={() => setMode(m.id)}
+                aria-pressed={mode === m.id}
+              >
+                <span className="mode-card-head">
+                  <ModeEmblem mode={m.id} size={56} />
+                  <span className="mode-check">
+                    <Icon name="check" size={12} />
+                  </span>
+                </span>
+                <span className="mode-name">{m.name}</span>
+                <span className="mode-tag">{m.tagline}</span>
+                <span className="mode-pills">
+                  <span className="mode-pill mode-size">
+                    {m.size}×{m.size}
+                  </span>
+                  {MODE_FEATURES[m.id].map((f) => (
+                    <span className="mode-pill" key={f}>
+                      {f}
+                    </span>
+                  ))}
+                </span>
+              </button>
+            ))}
+          </div>
+
+          <div className="time-panel">
+            <div className="row between" style={{ marginBottom: 4 }}>
+              <div className="row gap-10">
+                <ModeEmblem mode={mode} size={36} flat />
+                <div>
+                  <div className="card-title" style={{ marginBottom: 3 }}>
+                    Time control
+                  </div>
+                  <div className="small muted">
+                    {info.name} · {info.tagline}
+                  </div>
+                </div>
+              </div>
+              <span className="chip">{tc.category}</span>
+            </div>
+            <div className="tc-tabs">
+              {CATEGORIES.map((c) => {
+                const list = TIME_CONTROLS.filter((t) => t.category === c.id);
+                return (
+                  <button
+                    key={c.id}
+                    className={`tc-tab${category === c.id ? " active" : ""}`}
+                    onClick={() => setTcId(list[0].id)}
+                  >
+                    {c.label}
+                    <span className="count">{list.length}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="tc-grid">
+              {TIME_CONTROLS.filter((t) => t.category === category).map((t) => (
+                <button
+                  key={t.id}
+                  className={`tc-btn${tcId === t.id ? " selected" : ""}`}
+                  onClick={() => setTcId(t.id)}
+                >
+                  {t.initial > 0 ? t.label : "∞"}
+                  <span>{t.initial > 0 ? `${t.initial}s start` : "No clock"}</span>
+                </button>
+              ))}
+            </div>
+            {queueError && <div className="form-error" style={{ marginTop: 12 }}>{queueError}</div>}
+            <div className="play-actions">
+              <button
+                className="btn btn-primary btn-lg"
+                onClick={startQueue}
+                disabled={!profile || loading}
+              >
+                <Icon name="play" size={17} filled />
+                {tc.category === "unlimited" ? "Play a bot" : "Find an opponent"}
+              </button>
+              <button className="btn btn-secondary btn-lg" onClick={() => setChallengeOpen(true)}>
+                <Icon name="share" size={16} />
+                Challenge a friend
+              </button>
+            </div>
+            <p className="small muted" style={{ marginTop: 10 }}>
+              {tc.category === "unlimited"
+                ? "Unlimited games are unrated. Use a bot match or a friend link."
+                : "Live opponents are matched by mode and time control. If nobody appears in 10 seconds, you can play a bot at your level."}
+            </p>
+          </div>
+        </div>
+
+        <div className="side-stack">
+          {liveGames[0] && (
+            <div className="card resume-card">
+              <div className="resume-head">
+                <span className="eyebrow">Live game</span>
+                <span className="chip chip-green">{liveGames[0].rated ? "Rated" : "Unrated"}</span>
+              </div>
+              <div className="resume-body">
+                <ModeEmblem mode={liveGames[0].mode} size={40} />
+                <div className="resume-copy">
+                  <b>vs {liveGames[0].opponent.name}</b>
+                  <span>
+                    <Flag code={liveGames[0].opponent.country} size={13} />{" "}
+                    {modeInfo(liveGames[0].mode).short} · {liveGames[0].tcId} ·{" "}
+                    {Math.ceil(liveGames[0].moves / 2)} moves
+                  </span>
+                </div>
+              </div>
+              <Link href={`/game/${liveGames[0].id}`} className="btn btn-primary btn-sm btn-block">
+                <Icon name="play" size={14} filled /> Resume game
+              </Link>
+            </div>
+          )}
+
+          <div className="mini-puzzle">
+            <div className="eyebrow" style={{ marginBottom: 4 }}>
+              Daily puzzle #{dailyNumber}
+            </div>
+            <h3>{daily.name}</h3>
+            <p>{daily.subtitle}</p>
+            <div className="row gap-8">
+              <Link className="btn btn-secondary btn-sm" href="/puzzles">
+                Solve puzzle
+              </Link>
+              {dailyStreak > 0 && (
+                <span className="chip chip-orange">
+                  <Icon name="flame" size={12} /> {dailyStreak} day{dailyStreak === 1 ? "" : "s"}
+                </span>
+              )}
+            </div>
+          </div>
+
+          <DailyQuests />
+
+          <div className="card">
+            <div className="card-head">
+              <span className="card-title">Play a bot</span>
+              <Link href="/bots" className="small link">
+                All bots
+              </Link>
+            </div>
+            {BOTS.slice(0, 4).map((b) => (
+              <Link
+                key={b.id}
+                href={`/bot/${b.id}?mode=${mode}&tc=${encodeURIComponent(tcId)}&color=random`}
+                className="bot-row"
+              >
+                <Avatar name={b.name} kind="bot" accent={b.accent} size={30} src={b.image} />
+                <div>
+                  <div className="name">{b.name}</div>
+                  <div className="elo">{b.elo} Elo</div>
+                </div>
+                <span className="go">
+                  <Icon name="chevronRight" size={15} />
+                </span>
+              </Link>
+            ))}
+          </div>
+
+          <div className="card">
+            <div className="card-head">
+              <span className="card-title">{info.short} top players</span>
+              <Link href="/leaderboard" className="small link">
+                Full table
+              </Link>
+            </div>
+            {leaders.map((row, i) => (
+              <div className="leader-mini-row" key={`${row.kind}-${row.id}`}>
+                <span className="rank">{i + 1}</span>
+                <Avatar
+                  name={row.name}
+                  size={24}
+                  accent="#81b64c"
+                  kind={row.kind}
+                  src={row.avatar}
+                  rating={row.rating}
+                />
+                <span className="name">{row.name}</span>
+                <span className="rating">{row.rating}</span>
+              </div>
+            ))}
+            {leaders.length === 0 && (
+              <div className="empty-moves" style={{ padding: 16 }}>
+                No players yet.
+              </div>
+            )}
+          </div>
+
+          <div className="card card-pad">
+            <div className="row between" style={{ marginBottom: 8 }}>
+              <span className="card-title">How rating works</span>
+              <Icon name="info" size={15} />
+            </div>
+            <p className="small muted">
+              Each mode has its own rating, and you start at 500. New players move fast, then settle in.
+              Guests keep their rating in this browser. Only members show on the leaderboard. A draw never
+              lowers your rating.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <Modal
+        open={!!queue}
+        onClose={() => undefined}
+        title="Finding an opponent"
+        dismissable={false}
+      >
+        <div className="queue-modal">
+          <div className="queue-ring">
+            <span>
+              {String(Math.floor(elapsed / 60000)).padStart(1, "0")}:
+              {String(Math.floor((elapsed / 1000) % 60)).padStart(2, "0")}
+            </span>
+          </div>
+          <div className="queue-title">
+            <ModeEmblem mode={mode} size={26} flat /> {info.name} · {tc.label}
+          </div>
+          <div className="queue-sub">
+            Searching for a live opponent near {rating} Elo. You can cancel at any time.
+          </div>
+          <div className="row gap-8" style={{ justifyContent: "center" }}>
+            <span className="chip chip-green">
+              <Flag code={profile?.country} size={13} /> {profile?.name ?? "Guest"}
+            </span>
+            <span className="chip">{profile?.ratings[mode].rating ?? 500} Elo</span>
+          </div>
+          {showBotOffer && (
+            <div className="queue-bot">
+              <h4>No human opponent found yet</h4>
+              <p>
+                Play vs. <b>{botFallback.name}</b> ({botFallback.elo} Elo) now? The game still counts for
+                your {info.short} rating.
+              </p>
+              <div className="row gap-8">
+                <button className="btn btn-primary btn-sm" onClick={playBotFallback}>
+                  Play vs. {botFallback.name}
+                </button>
+                <button className="btn btn-secondary btn-sm" onClick={() => setNow(Date.now())}>
+                  Keep waiting
+                </button>
+              </div>
+            </div>
+          )}
+          <button className="btn btn-ghost" style={{ marginTop: 16 }} onClick={cancelQueue}>
+            Cancel search
+          </button>
+        </div>
+      </Modal>
+
+      <ChallengeModal
+        open={challengeOpen}
+        onClose={() => setChallengeOpen(false)}
+        initialMode={mode}
+        initialTc={tcId}
+        onDone={(gameId) => router.push(`/game/${gameId}`)}
+        onCopied={() => showToast("Invite link copied.")}
+      />
+    </>
+  );
+}
+
+function DailyQuests() {
+  const quests = useQuests();
+  const done = questsDone(quests);
+  const rows = [
+    { key: "play" as const, title: "Play one game", desc: "Bots and live games count.", href: "/bots", icon: "play" as const },
+    { key: "win" as const, title: "Win one game", desc: "Any mode, any time control.", href: "/bots", icon: "trophy" as const },
+    { key: "puzzle" as const, title: "Solve the daily puzzle", desc: "One mate is enough.", href: "/puzzles", icon: "puzzle" as const },
+  ];
+  return (
+    <div className="card daily-quests">
+      <div className="card-head">
+        <span className="card-title">Daily quests</span>
+        <span className={`chip${done === rows.length ? " chip-green" : ""}`}>{done}/{rows.length}</span>
+      </div>
+      {rows.map((row) => {
+        const complete = quests[row.key];
+        return (
+          <Link key={row.key} href={row.href} className={`quest-row${complete ? " done" : ""}`}>
+            <span className="quest-check">
+              <Icon name={complete ? "check" : row.icon} size={14} />
+            </span>
+            <span className="quest-main">
+              <span className="quest-title">{row.title}</span>
+              <span className="quest-desc">{complete ? "Complete" : row.desc}</span>
+            </span>
+            <Icon name="chevronRight" size={14} />
+          </Link>
+        );
+      })}
+      <div className="quest-reset">Resets at midnight. New quests every day.</div>
+    </div>
+  );
+}
+
+function ChallengeModal({
+  open,
+  onClose,
+  initialMode,
+  initialTc,
+  onDone,
+  onCopied,
+}: {
+  open: boolean;
+  onClose: () => void;
+  initialMode: Mode;
+  initialTc: string;
+  onDone: (gameId: string) => void;
+  onCopied: () => void;
+}) {
+  const [chMode, setChMode] = useState<Mode>(initialMode);
+  const [chTc, setChTc] = useState(initialTc);
+  const [link, setLink] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [error, setError] = useState("");
+  const [waiting, setWaiting] = useState(false);
+
+  useEffect(() => {
+    if (!open) {
+      setLink(null);
+      setWaiting(false);
+      setError("");
+    }
+  }, [open]);
+
+  useEffect(() => {
+    if (!link || !waiting) return;
+    const code = link.split("/duel/")[1];
+    if (!code) return;
+    const id = window.setInterval(async () => {
+      try {
+        const res = await api<{ gameId?: string | null }>(`/api/duel/${code}`);
+        if (res.gameId) {
+          window.clearInterval(id);
+          onDone(res.gameId);
+        }
+      } catch {
+        // keep waiting
+      }
+    }, 700);
+    return () => window.clearInterval(id);
+  }, [link, onDone, waiting]);
+
+  const create = async () => {
+    setCreating(true);
+    setError("");
+    try {
+      const res = await api<{ code: string }>("/api/duel", {
+        method: "POST",
+        body: JSON.stringify({ mode: chMode, tcId: chTc }),
+      });
+      const url = `${window.location.origin}/duel/${res.code}`;
+      setLink(url);
+      setWaiting(true);
+      const copied = await copyText(url);
+      if (copied) onCopied();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not create the link.");
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  return (
+    <Modal open={open} onClose={onClose} title="Challenge a friend">
+      {!link ? (
+        <>
+          <p className="small muted" style={{ marginBottom: 16 }}>
+            Pick the mode and time control. You get one link. When your friend opens it, both of you go
+            straight into the match.
+          </p>
+          {error && <div className="form-error">{error}</div>}
+          <div className="field">
+            <label>Mode</label>
+            <select className="select" value={chMode} onChange={(e) => setChMode(e.target.value as Mode)}>
+              {MODE_INFO.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name} ({m.size}×{m.size})
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label>Time control</label>
+            <select className="select" value={chTc} onChange={(e) => setChTc(e.target.value)}>
+              {TIME_CONTROLS.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.initial > 0 ? t.label : "Unlimited"} · {t.category}
+                </option>
+              ))}
+            </select>
+          </div>
+          <button className="btn btn-primary btn-block" onClick={create} disabled={creating}>
+            <Icon name="share" size={16} />
+            {creating ? "Creating link…" : "Create invite link"}
+          </button>
+          <p className="small muted center" style={{ marginTop: 12 }}>
+            Friend links are rated when a clock is used.
+          </p>
+        </>
+      ) : (
+        <>
+          <div className="puzzle-status ok" style={{ marginBottom: 14 }}>
+            Link ready. Send it to your friend. You will enter the match automatically when they join.
+          </div>
+          <div className="invite-link">
+            <input className="input" readOnly value={link} onFocus={(e) => e.target.select()} />
+            <button
+              className="btn btn-primary"
+              onClick={async () => {
+                const ok = await copyText(link);
+                if (ok) onCopied();
+              }}
+            >
+              <Icon name="copy" size={16} /> Copy
+            </button>
+          </div>
+          <div className="row" style={{ justifyContent: "center", marginTop: 10 }}>
+            <span className="chip">
+              <span className="queue-ring" style={{ width: 12, height: 12, margin: 0, borderWidth: 1.5 }} />
+              Waiting for your friend…
+            </span>
+          </div>
+        </>
+      )}
+    </Modal>
+  );
+}

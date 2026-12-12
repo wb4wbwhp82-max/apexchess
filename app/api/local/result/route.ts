@@ -1,0 +1,103 @@
+import { NextRequest, NextResponse } from "next/server";
+import { identityFromRequest } from "@/lib/server/auth";
+import { MODES, withDb } from "@/lib/server/db";
+import { GameState, Mode } from "@/lib/engine/types";
+import { timeControlById, botById } from "@/lib/ai/bots";
+import { settleProfile } from "@/lib/server/elo";
+import { isFreeResign, newGameId } from "@/lib/server/games";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export async function POST(req: NextRequest) {
+  const identity = await identityFromRequest(req);
+  if (!identity) return NextResponse.json({ error: "No session" }, { status: 401 });
+  const body = (await req.json().catch(() => ({}))) as {
+    mode?: Mode;
+    tcId?: string;
+    botId?: string;
+    playerColor?: "w" | "b";
+    winner?: "w" | "b" | "draw";
+    state?: GameState;
+  };
+  if (!body.mode || !MODES.includes(body.mode)) {
+    return NextResponse.json({ error: "Unknown mode" }, { status: 400 });
+  }
+  if (!body.state || body.state.mode !== body.mode) {
+    return NextResponse.json({ error: "State does not match the mode" }, { status: 400 });
+  }
+  if (body.state.board.length !== body.state.size * body.state.size) {
+    return NextResponse.json({ error: "Corrupt state" }, { status: 400 });
+  }
+  const tc = timeControlById(body.tcId ?? "");
+  if (!tc) return NextResponse.json({ error: "Unknown time control" }, { status: 400 });
+  const bot = botById(body.botId ?? "");
+  const playerColor: "w" | "b" = body.playerColor === "b" ? "b" : "w";
+  const botColor = playerColor === "w" ? "b" : "w";
+  const result = body.winner === "draw" ? null : body.winner === "w" || body.winner === "b" ? body.winner : null;
+  const score = result === null ? 0.5 : result === playerColor ? 1 : 0;
+  const now = Date.now();
+
+  const outcome = await withDb((db) => {
+    const profile = db.profiles.find(
+      (p) => p.id === identity.profile.id && p.kind === identity.kind,
+    );
+    if (!profile) return null;
+    const before = profile.ratings[body.mode!].rating;
+    let elo = { before, after: before, delta: 0 };
+    if (tc.initial > 0) {
+      // A resignation before any capture keeps the rating for both sides.
+      const settled = settleProfile(profile, body.mode!, bot.elo, score as 0 | 0.5 | 1, {
+        free: isFreeResign(body.state!),
+      });
+      elo = settled.outcome;
+    }
+    const player = {
+      kind: identity.kind,
+      id: profile.id,
+      name: profile.name,
+      country: profile.country,
+      rating: before,
+      color: playerColor,
+      avatar: profile.avatar ?? null,
+    };
+    const opponent = {
+      kind: "bot" as const,
+      id: bot.id,
+      name: bot.name,
+      country: bot.id === "magnus" ? "NO" : bot.id === "carl" ? "DE" : bot.id === "tara" ? "FR" : "US",
+      rating: bot.elo,
+      color: botColor as "w" | "b",
+    };
+    const rated = tc.initial > 0;
+    const gameId = newGameId();
+    db.games.push({
+      id: gameId,
+      mode: body.mode!,
+      tcId: tc.id,
+      initial: tc.initial,
+      increment: tc.increment,
+      rated,
+      players: {
+        w: playerColor === "w" ? player : opponent,
+        b: playerColor === "b" ? player : opponent,
+      },
+      state: body.state!,
+      clocks: { w: 0, b: 0 },
+      lastAt: now,
+      status: "over",
+      createdAt: now,
+      finishedAt: now,
+      result: {
+        winner: result,
+        reason: body.state!.status.reason ?? (result === null ? "agreement" : "checkmate"),
+        elo: rated ? { [playerColor]: elo } : undefined,
+      },
+      source: "bot",
+    });
+    return { gameId, elo, rated, ratings: profile.ratings };
+  });
+
+  if (!outcome) return NextResponse.json({ error: "Profile not found" }, { status: 404 });
+  return NextResponse.json(outcome);
+}
