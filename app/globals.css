@@ -15,8 +15,8 @@
   --border: #4b4844;
   --border-soft: #3a3734;
   --text: #eceae6;
-  --muted: #a6a099;
-  --muted-2: #7e7871;
+  --muted: #bcb5ac;
+  --muted-2: #aaa39a;
   --green: #81b64c;
   --green-hover: #95cc5c;
   --green-dim: rgba(129, 182, 76, 0.14);
@@ -609,6 +609,9 @@ p {
 .user-chip .rating {
   font-size: 11px;
   color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .content {
@@ -3096,12 +3099,7 @@ p {
   overflow: hidden;
   margin-bottom: 7px;
 }
-.theme-preview span:nth-child(odd) {
-  background: var(--tl);
-}
-.theme-preview span:nth-child(even) {
-  background: var(--td);
-}
+
 .theme-live {
   padding: 0 18px 16px;
   display: grid;
@@ -3124,6 +3122,57 @@ p {
     max-width: 200px;
   }
 }
+/* A short rating change flash next to the header Elo. */
+.elo-flash {
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  padding: 3px 5px;
+  border-radius: 4px;
+  white-space: nowrap;
+  animation: eloFlash 2.8s ease both;
+}
+.elo-flash.up {
+  color: #d8ffb4;
+  background: rgba(129, 182, 76, 0.22);
+}
+.elo-flash.down {
+  color: #ffc4bd;
+  background: rgba(217, 84, 77, 0.22);
+}
+@keyframes eloFlash {
+  0% {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  10% {
+    opacity: 1;
+    transform: none;
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Your own row on the leaderboard. */
+.table tr.you-row td {
+  background: rgba(129, 182, 76, 0.08);
+}
+.you-chip {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #d8ffb4;
+  border: 1px solid rgba(129, 182, 76, 0.55);
+  background: rgba(129, 182, 76, 0.14);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
 .theme-opt .tn {
   font-size: 11px;
   font-weight: 600;

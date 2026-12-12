@@ -68,7 +68,8 @@ interface SessionValue {
   isUser: boolean;
   countries: string[];
   refresh: () => Promise<void>;
-  applyRating: (mode: Mode, rating: number) => void;
+  applyRating: (mode: Mode, rating: number, delta?: number) => void;
+  lastEloChange: { mode: Mode; delta: number; key: number } | null;
   logout: () => Promise<void>;
   updateProfile: (patch: { name?: string; country?: string; avatar?: string | null }) => Promise<void>;
   authOpen: boolean;
@@ -97,6 +98,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [countries, setCountries] = useState<string[]>([]);
   const [authOpen, setAuthOpen] = useState(false);
+  const [lastEloChange, setLastEloChange] = useState<{ mode: Mode; delta: number; key: number } | null>(null);
   const loadedRef = useRef(false);
 
   const refresh = useCallback(async () => {
@@ -121,13 +123,14 @@ export function Providers({ children }: { children: React.ReactNode }) {
 
   // Show the new Elo as soon as the game says it changed. The server result is
   // the source of truth, so the header does not wait for the next profile load.
-  const applyRating = useCallback((mode: Mode, rating: number) => {
+  const applyRating = useCallback((mode: Mode, rating: number, delta = 0) => {
     setProfile((p) => {
       if (!p) return p;
       const current = p.ratings[mode];
       if (!current || current.rating === rating) return p;
       return { ...p, ratings: { ...p.ratings, [mode]: { ...current, rating } } };
     });
+    if (delta !== 0) setLastEloChange({ mode, delta, key: Date.now() });
   }, []);
 
   // Another tab may have finished a rated game. Refresh this one when it is
@@ -178,13 +181,14 @@ export function Providers({ children }: { children: React.ReactNode }) {
       countries,
       refresh,
       applyRating,
+      lastEloChange,
       logout,
       updateProfile,
       authOpen,
       openAuth: () => setAuthOpen(true),
       closeAuth: () => setAuthOpen(false),
     }),
-    [profile, loading, countries, refresh, applyRating, logout, updateProfile, authOpen],
+    [profile, loading, countries, refresh, applyRating, lastEloChange, logout, updateProfile, authOpen],
   );
 
   // settings

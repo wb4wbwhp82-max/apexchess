@@ -9,6 +9,8 @@ import { Avatar } from "./Avatar";
 import { useSession, useSettings } from "./Providers";
 import { AuthModal } from "./AuthModal";
 import { playSound } from "@/lib/client/sound";
+import { modeInfo } from "@/lib/ai/bots";
+import type { Mode } from "@/lib/engine/types";
 
 const TITLES: Record<string, string> = {
   "/": "Play",
@@ -34,14 +36,25 @@ function titleFor(pathname: string): string {
 
 export function TopBar() {
   const pathname = usePathname();
-  const { profile, isGuest, isUser, openAuth, logout } = useSession();
+  const { profile, isGuest, isUser, openAuth, logout, lastEloChange } = useSession();
   const { settings, update } = useSettings();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [eloFlash, setEloFlash] = useState<{ mode: Mode; delta: number; key: number } | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setMenuOpen(false);
   }, [pathname]);
+
+  // Show the rating change for a moment next to the Elo number.
+  useEffect(() => {
+    if (!lastEloChange) return;
+    setEloFlash(lastEloChange);
+    const timer = window.setTimeout(() => {
+      setEloFlash((current) => (current && current.key === lastEloChange.key ? null : current));
+    }, 2800);
+    return () => window.clearTimeout(timer);
+  }, [lastEloChange]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -116,7 +129,16 @@ export function TopBar() {
                     </span>
                   )}
                 </div>
-                <div className="rating">{rating} Elo</div>
+                <div className="rating">
+                  {rating} Elo
+                  {eloFlash && (
+                    <span className={`elo-flash ${eloFlash.delta > 0 ? "up" : "down"}`}>
+                      {eloFlash.delta > 0 ? "+" : ""}
+                      {eloFlash.delta}
+                      {eloFlash.mode === "standard" ? "" : ` ${modeInfo(eloFlash.mode).short}`}
+                    </span>
+                  )}
+                </div>
               </div>
               <Icon name="chevronDown" size={14} />
             </button>

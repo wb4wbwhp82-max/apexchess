@@ -322,7 +322,10 @@ export default function SettingsPage() {
                   style={{ ["--tl" as string]: t.light, ["--td" as string]: t.dark }}
                 >
                   {Array.from({ length: 16 }).map((_, i) => (
-                    <span key={i} />
+                    <span
+                      key={i}
+                      style={{ background: (Math.floor(i / 4) + (i % 4)) % 2 ? t.dark : t.light }}
+                    />
                   ))}
                 </span>
                 <span className="tn">{t.name}</span>

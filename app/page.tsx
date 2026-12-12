@@ -19,6 +19,12 @@ import { LeaderboardRow } from "@/lib/client/types";
 import { dailyPuzzle, puzzleNumberForToday } from "@/lib/puzzles";
 import { readBotLive } from "@/lib/client/liveGame";
 
+function plainTime(t: { initial: number; increment: number }): string {
+  if (t.initial <= 0) return "No clock";
+  const minutes = Math.round(t.initial / 60);
+  return t.increment > 0 ? `${minutes} min + ${t.increment} sec` : `${minutes} min, no bonus`;
+}
+
 const MODE_FEATURES: Record<Mode, string[]> = {
   standard: ["Classic rules"],
   mutate: ["Copy moves"],
@@ -389,7 +395,7 @@ export default function PlayPage() {
                   onClick={() => setTcId(t.id)}
                 >
                   {t.initial > 0 ? t.label : "∞"}
-                  <span>{t.initial > 0 ? `${t.initial}s start` : "No clock"}</span>
+                  <span>{plainTime(t)}</span>
                 </button>
               ))}
             </div>
@@ -542,7 +548,7 @@ export default function PlayPage() {
             </span>
           </div>
           <div className="queue-title">
-            <ModeEmblem mode={mode} size={26} flat /> {info.name} · {tc.label}
+            <ModeEmblem mode={mode} size={26} flat /> {info.name} · {plainTime(tc)}
           </div>
           <div className="queue-sub">
             Searching for a live opponent near {rating} Elo. You can cancel at any time.
@@ -570,7 +576,7 @@ export default function PlayPage() {
               </div>
             </div>
           )}
-          <button className="btn btn-ghost" style={{ marginTop: 16 }} onClick={cancelQueue}>
+          <button className="btn btn-secondary" style={{ marginTop: 16 }} onClick={cancelQueue}>
             Cancel search
           </button>
         </div>

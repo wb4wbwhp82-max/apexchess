@@ -94,15 +94,17 @@ export function GameScreen({ controller, bot }: { controller: GameController; bo
     if (followRef.current) setViewPly(game.state.moves.length);
   }, [game.state.moves.length]);
 
-  const eloAfter = game.you ? game.result?.elo?.[game.you]?.after : undefined;
+  const eloChange = game.you ? game.result?.elo?.[game.you] : undefined;
+  const eloAfter = eloChange?.after;
+  const eloBefore = eloChange?.before;
   useEffect(() => {
     if (game.status !== "over") return;
-    if (eloAfter != null) applyRating(game.mode, eloAfter);
+    if (eloAfter != null) applyRating(game.mode, eloAfter, eloBefore != null ? eloAfter - eloBefore : 0);
     void refresh();
     // The profile write can land just after the game view. Check once more.
     const retry = window.setTimeout(() => void refresh(), 2500);
     return () => window.clearTimeout(retry);
-  }, [game.status, game.mode, eloAfter, applyRating, refresh]);
+  }, [game.status, game.mode, eloAfter, eloBefore, applyRating, refresh]);
 
   // A hint belongs to one position only.
   useEffect(() => {

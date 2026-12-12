@@ -6,12 +6,14 @@ import { Avatar } from "@/components/Avatar";
 import { Flag } from "@/components/Flag";
 import { Icon } from "@/components/Icon";
 import { ModeEmblem } from "@/components/ModeEmblem";
+import { useSession } from "@/components/Providers";
 import { api } from "@/lib/client/api";
 import { LeaderboardRow } from "@/lib/client/types";
 import { MODE_INFO } from "@/lib/ai/bots";
 import { Mode } from "@/lib/engine/types";
 
 export default function LeaderboardPage() {
+  const { profile } = useSession();
   const [mode, setMode] = useState<Mode>("standard");
   const [rows, setRows] = useState<LeaderboardRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -110,8 +112,10 @@ export default function LeaderboardPage() {
                 </tr>
               </thead>
               <tbody>
-                {rows.map((row, i) => (
-                  <tr key={`${row.kind}-${row.id}`}>
+                {rows.map((row, i) => {
+                  const isYou = !!profile && row.kind === profile.kind && row.id === profile.id;
+                  return (
+                  <tr key={`${row.kind}-${row.id}`} className={isYou ? "you-row" : undefined}>
                     <td>
                       <span className={`rank-num${i < 3 ? " top" : ""}`}>{i + 1}</span>
                     </td>
@@ -127,6 +131,7 @@ export default function LeaderboardPage() {
                         />
                         <Flag code={row.country} size={16} />
                         <span className="nm">{row.name}</span>
+                        {isYou && <span className="you-chip">you</span>}
                         {(row.streak ?? 0) >= 2 && (
                           <span className="streak-chip" title={`${row.streak} wins in a row`}>
                             <Icon name="flame" size={11} /> {row.streak}
@@ -140,7 +145,8 @@ export default function LeaderboardPage() {
                       {row.wins} / {row.draws} / {row.losses}
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
