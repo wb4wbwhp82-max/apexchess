@@ -11,6 +11,7 @@ import { todayKey } from "@/lib/client/api";
 
 const NAV: { href: string; label: string; icon: IconName }[] = [
   { href: "/", label: "Play", icon: "play" },
+  { href: "/modes", label: "Modes", icon: "grid" },
   { href: "/train", label: "Train", icon: "book" },
   { href: "/puzzles", label: "Puzzles", icon: "puzzle" },
   { href: "/bots", label: "Bots", icon: "bot" },
@@ -21,6 +22,7 @@ const NAV: { href: string; label: string; icon: IconName }[] = [
 
 const SEARCH: { href: string; label: string; icon: IconName; keys: string }[] = [
   { href: "/", label: "Play", icon: "play", keys: "play match game pvp online arena" },
+  { href: "/modes", label: "Modes", icon: "grid", keys: "modes rules clips mutate shrink royale guide" },
   { href: "/train", label: "Train", icon: "book", keys: "train learn practice lesson" },
   { href: "/endgames", label: "Endgames", icon: "target", keys: "endgame finish mate" },
   { href: "/openings", label: "Openings", icon: "grid", keys: "opening repertoire start" },

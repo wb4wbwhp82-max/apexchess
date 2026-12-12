@@ -90,6 +90,12 @@ export default function PlayPage() {
     if (typeof window !== "undefined") window.localStorage.setItem("apex.play.tc", tcId);
   }, [tcId]);
 
+  // A link from the Modes page opens Play with that mode already chosen.
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get("mode");
+    if (wanted && MODE_INFO.some((m) => m.id === wanted)) setMode(wanted as Mode);
+  }, []);
+
   useEffect(() => {
     let stop = false;
     api<{ rows: LeaderboardRow[] }>(`/api/leaderboard?mode=${mode}`)

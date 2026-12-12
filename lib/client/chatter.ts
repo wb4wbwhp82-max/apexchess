@@ -1,5 +1,5 @@
 import { materialScore } from "../engine/engine";
-import { Color, GameState, MoveRecord } from "../engine/types";
+import { Color, GameState, Mode, MoveRecord } from "../engine/types";
 import { CoachId, DEFAULT_COACH } from "../coaches";
 
 /** What just happened, from the point of view of the person talking. */
@@ -148,6 +148,49 @@ export function botLine(botId: string, kind: TalkKind, seed: string): string {
 export function coachLine(coach: CoachId | undefined, kind: TalkKind, seed: string): string {
   const id = coach && COACH_VOICE[coach] ? coach : DEFAULT_COACH;
   return pickLine(COACH_VOICE[id][kind], `${seed}:${id}:${kind}`);
+}
+
+/** A rule lesson for a special mode. Standard chess has nothing to teach. */
+export type ModeTipKind = "start" | "copy" | "warn" | "collapse";
+
+const MODE_TIPS: Record<Exclude<Mode, "standard">, Partial<Record<ModeTipKind, string[]>>> = {
+  mutate: {
+    start: [
+      "This is Mutate Chess. Take one of my pieces and your piece learns its move. It can hold two.",
+      "Mutate rule: a capture copies a move. Try it on a piece with a long reach.",
+    ],
+    copy: [
+      "See that? Your piece copied a move. It can hold two, so choose well.",
+      "That is the twist. Your piece keeps the new move for the rest of the game.",
+    ],
+  },
+  shrink: {
+    start: [
+      "This is Shrink-Zone. The board is 10 by 10, and the outer ring falls every four rounds.",
+      "Big board, small future. The edge falls after four rounds.",
+    ],
+    warn: [
+      "The red edge falls after this round. Move your pieces inside.",
+      "One round left on the edge. Get your pieces off it.",
+    ],
+    collapse: ["The ring is gone. The board is smaller now.", "First ring down. Stay near the middle."],
+  },
+  royale: {
+    start: [
+      "Mutant Royale has both rules. Captures copy a move, and the edge falls every four rounds.",
+      "Both twists at once: copy moves, and keep your pieces off the edge.",
+    ],
+    copy: ["Your piece learned a move. It can hold two.", "That capture gave your piece a new move. Use it."],
+    warn: ["The edge falls after this round. Move inside.", "Red edge: the ring goes next round."],
+    collapse: ["The ring is gone. The board is smaller."],
+  },
+};
+
+export function modeTip(mode: Mode, kind: ModeTipKind, seed: string): string | null {
+  if (mode === "standard") return null;
+  const tips = MODE_TIPS[mode][kind];
+  if (!tips || !tips.length) return null;
+  return pickLine(tips, `${seed}:${mode}:${kind}`);
 }
 
 /** The result of the last game, from the player's side. */
