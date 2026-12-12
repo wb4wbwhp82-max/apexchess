@@ -98,7 +98,16 @@ export default function LeaderboardPage() {
           </span>
         </div>
         {rows.length === 0 && loading ? (
-          <div className="empty-state">Loading players…</div>
+          <div aria-busy="true" aria-label="Loading players">
+            {Array.from({ length: 7 }).map((_, i) => (
+              <div className="sk-row" key={i}>
+                <span className="sk sk-line" style={{ width: 22 }} />
+                <span className="sk sk-dot" />
+                <span className="sk sk-line" style={{ width: `${38 + ((i * 13) % 32)}%` }} />
+                <span className="sk sk-line" style={{ width: 44, marginLeft: "auto" }} />
+              </div>
+            ))}
+          </div>
         ) : (
           <div style={{ overflowX: "auto" }}>
             <table className="table">

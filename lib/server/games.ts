@@ -7,7 +7,9 @@ import {
   GameDoc,
   GamePlayer,
   Profile,
+  loadGame,
   playerKey,
+  withDb,
 } from "./db";
 import { settleProfile } from "./elo";
 
@@ -215,6 +217,35 @@ export function gameView(game: GameDoc, viewerKey: string | null) {
 }
 
 export type GameView = ReturnType<typeof gameView>;
+
+/**
+ * One game view for a live viewer. A due clock or a dropped player ends the
+ * game here, and only that case writes to the database.
+ */
+export async function loadLiveGameView(
+  id: string,
+  viewerKey: string | null,
+): Promise<GameView | null> {
+  const game = await loadGame(id);
+  if (!game) return null;
+  const now = Date.now();
+  const dueClock =
+    game.status === "active" &&
+    game.initial > 0 &&
+    now - game.lastAt >= game.clocks[game.state.turn];
+  const dueAbandon = abandonedColor(game, now) !== null;
+  if (!dueClock && !dueAbandon) return gameView(game, viewerKey);
+  return withDb((db) => {
+    const live = db.games.find((g) => g.id === id);
+    if (!live) return null;
+    applyTimeoutIfNeeded(live, db);
+    if (live.status === "active") {
+      const dropped = abandonedColor(live);
+      if (dropped) finishGame(db, live, dropped === "w" ? "b" : "w", "abandon");
+    }
+    return gameView(live, viewerKey);
+  });
+}
 
 export function finalStateForBot(input: GameState, mode: Mode): GameState {
   if (input.mode !== mode) return createState(mode);

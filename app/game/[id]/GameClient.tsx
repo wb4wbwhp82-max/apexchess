@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { GameScreen } from "@/components/GameScreen";
+import { GameSkeleton } from "@/components/GameSkeleton";
 import { Icon } from "@/components/Icon";
 import { useOnlineGame } from "@/lib/client/useOnlineGame";
 
@@ -9,15 +10,7 @@ export function GameClient({ id }: { id: string }) {
   const { controller, loading, error } = useOnlineGame(id);
 
   if (loading && !controller) {
-    return (
-      <div className="wait-card">
-        <div className="queue-ring" style={{ animationDuration: "1.4s" }}>
-          <span>♞</span>
-        </div>
-        <h1>Loading the arena…</h1>
-        <p>Syncing the board, clocks and move history.</p>
-      </div>
-    );
+    return <GameSkeleton label="Loading the arena" />;
   }
 
   if (!controller) {

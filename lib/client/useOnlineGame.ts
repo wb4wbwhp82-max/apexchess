@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { GameState, Move } from "../engine/types";
-import { api } from "./api";
+import { applyLegalMove } from "../engine/engine";
+import { api, getGuestId } from "./api";
 import { EloChange, GameView } from "./types";
 import { GameController } from "./gameController";
 import { playSound } from "./sound";
@@ -89,39 +90,125 @@ export function useOnlineGame(gameId: string): {
     };
   }, [game?.status, game?.you, gameId]);
 
-  // Poll the game at a calm pace. A hidden tab makes no requests, and a game
-  // that is over only checks for a rematch offer now and then.
+  // Live updates arrive on one server stream. If the stream cannot start or
+  // drops, the same loop falls back to a slow HTTP poll, so the board never
+  // freezes. A hidden tab keeps no connection open.
   useEffect(() => {
     let stopped = false;
-    let timer: number | null = null;
+    let source: EventSource | null = null;
+    let pollTimer: number | null = null;
+    let retryTimer: number | null = null;
     let fetching = false;
-    const schedule = (ms: number) => {
-      if (stopped) return;
-      if (timer) window.clearTimeout(timer);
-      timer = window.setTimeout(tick, ms);
+    let misses = 0;
+
+    const stopPolling = () => {
+      if (pollTimer) window.clearTimeout(pollTimer);
+      pollTimer = null;
     };
-    const tick = async () => {
-      if (stopped || document.visibilityState === "hidden") return;
-      if (fetching) return;
+
+    const poll = async () => {
+      if (stopped || fetching) return;
+      if (document.visibilityState === "hidden") {
+        stopPolling();
+        return;
+      }
       fetching = true;
       const data = await refreshGame();
       fetching = false;
       if (stopped) return;
-      schedule(data?.status === "over" ? 3000 : 1000);
+      pollTimer = window.setTimeout(poll, data?.status === "over" ? 3000 : 1000);
     };
+
+    const startPolling = () => {
+      if (stopped || pollTimer || document.visibilityState === "hidden") return;
+      void poll();
+    };
+
+    const closeStream = () => {
+      source?.close();
+      source = null;
+    };
+
+    const connect = () => {
+      if (stopped || source || typeof EventSource === "undefined") return;
+      if (document.visibilityState === "hidden") return;
+      if (misses >= 3) {
+        // The stream failed again and again. The poll keeps the game live
+        // until the player leaves and comes back to the tab.
+        startPolling();
+        return;
+      }
+      const gid = getGuestId();
+      const es = new EventSource(
+        `/api/games/${encodeURIComponent(gameId)}/stream?gid=${encodeURIComponent(gid)}`,
+      );
+      source = es;
+      let heard = false;
+      const watchdog = window.setTimeout(() => {
+        if (!heard) startPolling();
+      }, 2500);
+      es.addEventListener("game", (event) => {
+        heard = true;
+        misses = 0;
+        window.clearTimeout(watchdog);
+        stopPolling();
+        try {
+          const data = JSON.parse((event as MessageEvent).data) as GameView;
+          if (stopped) return;
+          applyGame(data, true);
+          setError(null);
+          setLoading(false);
+        } catch {
+          // Skip one broken frame. The next frame brings the full board.
+        }
+      });
+      es.addEventListener("gone", () => {
+        window.clearTimeout(watchdog);
+        closeStream();
+        if (stopped) return;
+        setLoading(false);
+        setError("This game may have expired.");
+        void refreshGame();
+      });
+      es.addEventListener("error", () => {
+        window.clearTimeout(watchdog);
+        closeStream();
+        if (stopped) return;
+        if (!heard) {
+          misses += 1;
+          startPolling();
+        }
+        const wait = heard ? 300 : Math.min(15_000, 800 * 2 ** Math.min(misses, 4));
+        retryTimer = window.setTimeout(() => {
+          retryTimer = null;
+          connect();
+        }, wait);
+      });
+    };
+
     const onVisible = () => {
-      if (document.visibilityState !== "visible") return;
-      if (timer) window.clearTimeout(timer);
-      void tick();
+      if (document.visibilityState === "hidden") {
+        stopPolling();
+        closeStream();
+        return;
+      }
+      misses = 0;
+      void refreshGame();
+      connect();
     };
-    void tick();
+
+    void refreshGame();
+    if (typeof EventSource === "undefined") startPolling();
+    else connect();
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       stopped = true;
-      if (timer) window.clearTimeout(timer);
+      stopPolling();
+      if (retryTimer) window.clearTimeout(retryTimer);
+      closeStream();
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [refreshGame]);
+  }, [applyGame, gameId, refreshGame]);
 
   useEffect(() => {
     const at = game?.emote?.at;
@@ -184,13 +271,32 @@ export function useOnlineGame(gameId: string): {
   const playMove = useCallback(
     (move: Move) => {
       if (busy) return;
-      if (game && game.state.turn !== game.you) {
+      if (!game || !game.you) return;
+      if (game.state.turn !== game.you) {
         setNotice("Wait for your turn.");
         return;
       }
+      const applied = applyLegalMove(game.state, move);
+      if (!applied) return;
+      // Show the move and play its sound before the server answers. If the
+      // server rejects it, the refresh below puts the true board back.
+      const now = Date.now();
+      const sinceView = Math.max(0, now - game.serverTime);
+      const myClock = Math.max(0, game.clocks[game.you] - sinceView) + game.increment * 1000;
+      applyGame(
+        {
+          ...game,
+          state: applied.state,
+          clocks: game.initial > 0 ? { ...game.clocks, [game.you]: myClock } : game.clocks,
+          lastAt: now,
+          serverTime: now,
+          drawOffer: null,
+        },
+        true,
+      );
       void action({ type: "move", from: move.from, to: move.to, promo: move.promo });
     },
-    [action, busy, game],
+    [action, applyGame, busy, game],
   );
 
   const chooseMutation = useCallback(

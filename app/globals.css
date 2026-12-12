@@ -5524,3 +5524,93 @@ p {
     animation: none;
   }
 }
+
+/* ---------------- Loading skeletons ---------------- */
+.sk {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  background: #3a3733;
+  border-radius: 6px;
+}
+.sk::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.055) 50%,
+    transparent 100%
+  );
+  animation: skSweep 1.5s ease-in-out infinite;
+}
+@keyframes skSweep {
+  to {
+    transform: translateX(100%);
+  }
+}
+.sk-line {
+  height: 12px;
+}
+.sk-chip {
+  width: 76px;
+  height: 22px;
+  border-radius: 4px;
+}
+.sk-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px;
+  margin-top: 26px;
+}
+.sk-card {
+  height: 148px;
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+}
+.sk-board {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px var(--border);
+  /* A faint 4x4 checker so the placeholder reads as a board. */
+  background:
+    conic-gradient(#34312d 90deg, #3d3934 90deg 180deg, #34312d 180deg 270deg, #3d3934 270deg);
+  background-size: 25% 25%;
+}
+.sk-player {
+  height: 52px;
+  margin: 8px 0;
+}
+.sk-panel {
+  border-radius: 8px;
+  border: 1px solid var(--border-soft);
+}
+.sk-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 51px;
+  padding: 0 18px;
+  border-bottom: 1px solid var(--border-soft);
+}
+.sk-row:last-child {
+  border-bottom: 0;
+}
+.sk-dot {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sk::after {
+    animation: none;
+  }
+}
+@media (max-width: 1000px) {
+  .sk-panel {
+    display: none;
+  }
+}
