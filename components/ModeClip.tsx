@@ -86,8 +86,10 @@ export function ModeClip({ mode }: { mode: Mode }) {
             <span className="clip-play-ring">
               <Icon name="play" size={24} filled />
             </span>
-            <span className="clip-play-label">Watch how it works</span>
-            <span className="clip-length">{frames.length} steps</span>
+            <span className="clip-poster-copy">
+              <span className="clip-play-label">Watch how it works</span>
+              <span className="clip-length">{frames.length} steps</span>
+            </span>
           </button>
         )}
       </div>
