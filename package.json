@@ -9,6 +9,9 @@
     "prebuild": "npm run build:worker",
     "predev": "npm run build:worker",
     "start": "next start -p 3000",
+    "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
+    "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
+    "upload": "opennextjs-cloudflare build && opennextjs-cloudflare upload",
     "typecheck": "tsc --noEmit",
     "puzzles": "node --experimental-strip-types scripts/generate-puzzles.ts"
   },

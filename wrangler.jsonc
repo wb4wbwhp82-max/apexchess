@@ -1,0 +1,20 @@
+// Cloudflare Worker config for ApexChess.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "apexchess",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-12",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "apexchess-db",
+      "database_id": "890f2522-74ed-4f33-b77f-442e5ce892e8"
+    }
+  ],
+  "observability": { "enabled": true }
+}
