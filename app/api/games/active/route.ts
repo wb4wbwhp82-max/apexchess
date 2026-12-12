@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { identityFromRequest } from "@/lib/server/auth";
-import { loadDb, playerKey } from "@/lib/server/db";
+import { loadKind, playerKey, type GameDoc } from "@/lib/server/db";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -10,8 +10,7 @@ export async function GET(req: NextRequest) {
   const identity = await identityFromRequest(req);
   if (!identity) return NextResponse.json({ games: [] });
 
-  const db = await loadDb();
-  const games = db.games
+  const games = (await loadKind<GameDoc>("game"))
     .filter((game) => game.status === "active" && game.source !== "bot")
     .filter((game) =>
       (["w", "b"] as const).some(

@@ -51,6 +51,7 @@ export function DuelClient({ code }: { code: string }) {
       });
 
     const poll = window.setInterval(async () => {
+      if (document.visibilityState === "hidden") return;
       try {
         const res = await api<DuelInfo>(`/api/duel/${code}`);
         if (stopped) return;
@@ -62,7 +63,7 @@ export function DuelClient({ code }: { code: string }) {
       } catch {
         // keep polling
       }
-    }, 700);
+    }, 1500);
     return () => {
       stopped = true;
       window.clearInterval(poll);

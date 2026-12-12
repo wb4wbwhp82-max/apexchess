@@ -387,6 +387,71 @@ export async function loadDb(): Promise<DB> {
   return cache;
 }
 
+/** Read one kind of document. List screens do not need to scan the other kinds. */
+export async function loadKind<T>(kind: "profile" | "game" | "queue"): Promise<T[]> {
+  const d1 = getD1();
+  if (d1) {
+    await ensureD1(d1);
+    const result = await d1
+      .prepare("SELECT json FROM apex_docs WHERE kind = ?")
+      .bind(kind)
+      .all<{ json: string }>();
+    const out: T[] = [];
+    for (const row of result.results ?? []) {
+      try {
+        out.push(JSON.parse(row.json) as T);
+      } catch {
+        // Skip one corrupt row instead of failing the request.
+      }
+    }
+    return out;
+  }
+  const db = await loadDb();
+  if (kind === "profile") return db.profiles as T[];
+  if (kind === "game") return db.games as T[];
+  return db.queue as T[];
+}
+
+/** One match ticket, without reading the whole database. */
+export async function loadMatch(key: string): Promise<MatchTicket | null> {
+  const d1 = getD1();
+  if (d1) {
+    await ensureD1(d1);
+    const row = await d1
+      .prepare("SELECT json FROM apex_docs WHERE kind = 'match' AND id = ?")
+      .bind(key)
+      .first<{ json: string }>();
+    if (!row) return null;
+    try {
+      return JSON.parse(row.json) as MatchTicket;
+    } catch {
+      return null;
+    }
+  }
+  const db = await loadDb();
+  return db.matches[key] ?? null;
+}
+
+/** One duel invite, without reading the whole database. */
+export async function loadDuel(code: string): Promise<DuelDoc | null> {
+  const d1 = getD1();
+  if (d1) {
+    await ensureD1(d1);
+    const row = await d1
+      .prepare("SELECT json FROM apex_docs WHERE kind = 'duel' AND id = ?")
+      .bind(code)
+      .first<{ json: string }>();
+    if (!row) return null;
+    try {
+      return JSON.parse(row.json) as DuelDoc;
+    } catch {
+      return null;
+    }
+  }
+  const db = await loadDb();
+  return db.duels[code] ?? null;
+}
+
 /** Serialized read-modify-write. Keep handlers short; no network inside. */
 export function withDb<T>(fn: (db: DB) => T | Promise<T>): Promise<T> {
   const run = chain.then(async () => {

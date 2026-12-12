@@ -49,6 +49,7 @@ type ActiveGame = {
 
 export default function PlayPage() {
   const { profile, loading, openAuth } = useSession();
+  const profileId = profile?.id ?? null;
   const { showToast } = useToast();
   const router = useRouter();
   const [mode, setMode] = useState<Mode>("standard");
@@ -104,8 +105,10 @@ export default function PlayPage() {
   // On a refresh, go straight back to the live game: a PvP game first, then a bot game.
   const resumeRef = useRef(false);
   useEffect(() => {
+    if (!profileId) return;
     let stop = false;
     const load = () => {
+      if (document.visibilityState === "hidden") return;
       api<{ games: ActiveGame[] }>("/api/games/active")
         .then((res) => {
           if (stop) return;
@@ -125,12 +128,17 @@ export default function PlayPage() {
         .catch(() => undefined);
     };
     load();
-    const id = window.setInterval(load, 15_000);
+    const id = window.setInterval(load, 60_000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") load();
+    };
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       stop = true;
       window.clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [router]);
+  }, [router, profileId]);
 
   const modesRef = useRef<HTMLDivElement>(null);
   const pollRef = useRef(false);
@@ -143,6 +151,7 @@ export default function PlayPage() {
     if (pollRef.current) return;
     pollRef.current = true;
     const id = window.setInterval(async () => {
+      if (document.visibilityState === "hidden") return;
       try {
         const res = await api<{ status: string; gameId?: string; since?: number; waitMs?: number }>(
           `/api/queue?mode=${mode}&tcId=${tcId}`,
@@ -165,7 +174,7 @@ export default function PlayPage() {
       } catch {
         // Keep polling; transient errors are fine.
       }
-    }, 700);
+    }, 1500);
     return () => {
       window.clearInterval(id);
       pollRef.current = false;
@@ -648,6 +657,7 @@ function ChallengeModal({
     const code = link.split("/duel/")[1];
     if (!code) return;
     const id = window.setInterval(async () => {
+      if (document.visibilityState === "hidden") return;
       try {
         const res = await api<{ gameId?: string | null }>(`/api/duel/${code}`);
         if (res.gameId) {
@@ -657,7 +667,7 @@ function ChallengeModal({
       } catch {
         // keep waiting
       }
-    }, 700);
+    }, 1500);
     return () => window.clearInterval(id);
   }, [link, onDone, waiting]);
 

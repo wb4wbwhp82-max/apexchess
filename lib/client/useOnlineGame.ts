@@ -77,7 +77,7 @@ export function useOnlineGame(gameId: string): {
       }).catch(() => undefined);
     };
     ping();
-    const id = window.setInterval(ping, 12_000);
+    const id = window.setInterval(ping, 20_000);
     const onVisible = () => {
       if (document.visibilityState === "visible") ping();
     };
@@ -89,21 +89,37 @@ export function useOnlineGame(gameId: string): {
     };
   }, [game?.status, game?.you, gameId]);
 
+  // Poll the game at a calm pace. A hidden tab makes no requests, and a game
+  // that is over only checks for a rematch offer now and then.
   useEffect(() => {
     let stopped = false;
     let timer: number | null = null;
     let fetching = false;
+    const schedule = (ms: number) => {
+      if (stopped) return;
+      if (timer) window.clearTimeout(timer);
+      timer = window.setTimeout(tick, ms);
+    };
     const tick = async () => {
+      if (stopped || document.visibilityState === "hidden") return;
       if (fetching) return;
       fetching = true;
-      await refreshGame();
+      const data = await refreshGame();
       fetching = false;
-      if (!stopped) timer = window.setTimeout(tick, 200);
+      if (stopped) return;
+      schedule(data?.status === "over" ? 3000 : 1000);
+    };
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      if (timer) window.clearTimeout(timer);
+      void tick();
     };
     void tick();
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       stopped = true;
       if (timer) window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [refreshGame]);
 
@@ -132,6 +148,14 @@ export function useOnlineGame(gameId: string): {
       else if (winner === game.you) playSound("win");
       else if (game.you) playSound("lose");
       if (game.you) recordQuest({ play: true, win: winner !== null && winner === game.you });
+      // Tell an open leaderboard in another tab that a rated game was won.
+      if (game.rated && winner !== null && winner === game.you) {
+        try {
+          window.localStorage.setItem("apex.win", String(Date.now()));
+        } catch {
+          // Private mode or no storage. The leaderboard still refreshes on focus.
+        }
+      }
     }
     prevStatus.current = game.status;
   }, [game]);

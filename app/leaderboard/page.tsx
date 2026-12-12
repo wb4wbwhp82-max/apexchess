@@ -16,19 +16,43 @@ export default function LeaderboardPage() {
   const [rows, setRows] = useState<LeaderboardRow[]>([]);
   const [loading, setLoading] = useState(true);
 
+  // Refresh when the page is shown, when a win happens in another tab, and
+  // once a minute while it stays open. A hidden tab makes no requests.
   useEffect(() => {
     let stop = false;
-    setLoading(true);
-    api<{ rows: LeaderboardRow[] }>(`/api/leaderboard?mode=${mode}`)
-      .then((res) => {
-        if (!stop) setRows(res.rows);
-      })
-      .catch(() => undefined)
-      .finally(() => {
-        if (!stop) setLoading(false);
-      });
+    let last = 0;
+    let first = true;
+    const load = (force = false) => {
+      if (document.visibilityState === "hidden") return;
+      if (!force && Date.now() - last < 5000) return;
+      last = Date.now();
+      if (first) setLoading(true);
+      api<{ rows: LeaderboardRow[] }>(`/api/leaderboard?mode=${mode}`)
+        .then((res) => {
+          if (!stop) setRows(res.rows);
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          if (stop) return;
+          first = false;
+          setLoading(false);
+        });
+    };
+    load(true);
+    const id = window.setInterval(() => load(), 60_000);
+    const onVisible = () => load();
+    const onWin = (event: StorageEvent) => {
+      if (event.key === "apex.win") load(true);
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
+    window.addEventListener("storage", onWin);
     return () => {
       stop = true;
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
+      window.removeEventListener("storage", onWin);
     };
   }, [mode]);
 

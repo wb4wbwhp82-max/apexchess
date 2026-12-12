@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Mode } from "@/lib/engine/types";
-import { MODES, loadDb } from "@/lib/server/db";
+import { MODES, loadKind, type Profile } from "@/lib/server/db";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -8,9 +8,9 @@ export const dynamic = "force-dynamic";
 export async function GET(req: NextRequest) {
   const requested = new URL(req.url).searchParams.get("mode") as Mode | null;
   const mode: Mode = requested && MODES.includes(requested) ? requested : "standard";
-  const db = await loadDb();
+  const profiles = await loadKind<Profile>("profile");
   // Guests keep a rating but stay off the ladder. Only members are ranked.
-  const humans = db.profiles
+  const humans = profiles
     .filter((p) => p.kind === "user" && p.ratings[mode].games > 0)
     .map((p) => ({
       id: p.id,

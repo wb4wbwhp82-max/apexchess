@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { identityFromRequest } from "@/lib/server/auth";
-import { loadDb, withDb } from "@/lib/server/db";
+import { loadDuel, withDb } from "@/lib/server/db";
 import { createGame } from "@/lib/server/games";
 
 export const runtime = "nodejs";
@@ -10,8 +10,7 @@ type Params = { params: Promise<{ code: string }> };
 
 export async function GET(req: NextRequest, ctx: Params) {
   const { code } = await ctx.params;
-  const db = await loadDb();
-  const duel = db.duels[code.toUpperCase()];
+  const duel = await loadDuel(code.toUpperCase());
   if (!duel) return NextResponse.json({ found: false });
   return NextResponse.json({
     found: true,

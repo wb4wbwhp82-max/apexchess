@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { identityFromRequest } from "@/lib/server/auth";
-import { MODES, withDb } from "@/lib/server/db";
+import { MODES, loadGame, loadKind, loadMatch, withDb } from "@/lib/server/db";
 import { Mode } from "@/lib/engine/types";
 import { createGame } from "@/lib/server/games";
 import { timeControlById } from "@/lib/ai/bots";
@@ -108,8 +108,31 @@ export async function POST(req: NextRequest) {
 export async function GET(req: NextRequest) {
   const identity = await identityFromRequest(req);
   if (!identity) return NextResponse.json({ status: "idle" });
+  const key = identity.key;
+
+  // Read first. Most polls find nothing new, and taking the write lock for
+  // them costs a D1 write every poll. The lock is only needed to pair up.
+  const [ticket, queue] = await Promise.all([loadMatch(key), loadKind<QueueEntry>("queue")]);
+  if (ticket) {
+    const game = await loadGame(ticket.gameId);
+    if (game && game.status !== "over") {
+      return NextResponse.json({ status: "matched", gameId: ticket.gameId, color: ticket.color });
+    }
+  }
+  const queued = queue.find((q) => q.key === key);
+  if (!queued) return NextResponse.json({ status: "idle" });
+  const opponent = queue.find(
+    (q) => q.key !== key && q.mode === queued.mode && q.tcId === queued.tcId,
+  );
+  if (!opponent) {
+    return NextResponse.json({
+      status: "waiting",
+      since: queued.joinedAt,
+      waitMs: Date.now() - queued.joinedAt,
+    });
+  }
+
   const result = await withDb((db) => {
-    const key = identity.key;
     const existing = status(db, key);
     if (existing.status === "matched") return existing;
     const entry = db.queue.find((q) => q.key === key);
