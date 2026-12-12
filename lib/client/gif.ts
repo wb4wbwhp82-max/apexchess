@@ -9,7 +9,7 @@ const THEME_COLORS = {
   midnight: ["#eae9d2", "#4b7399"],
   slate: ["#d7dee8", "#8a9bb0"],
   sand: ["#f3e3c3", "#d9b877"],
-  forest: ["#dcebd2", "#4f7a45"],
+  forest: ["#f3f3f3", "#767676"],
   rose: ["#f6dfe3", "#c98a97"],
   night: ["#8f9bb3", "#3f4a63"],
 } as const;

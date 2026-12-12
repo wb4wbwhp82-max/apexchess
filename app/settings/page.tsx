@@ -19,7 +19,7 @@ const THEMES: { id: BoardTheme; name: string; light: string; dark: string }[] = 
   { id: "midnight", name: "Midnight", light: "#eae9d2", dark: "#4b7399" },
   { id: "slate", name: "Slate", light: "#d7dee8", dark: "#8a9bb0" },
   { id: "sand", name: "Sand", light: "#f3e3c3", dark: "#d9b877" },
-  { id: "forest", name: "Forest", light: "#dcebd2", dark: "#4f7a45" },
+  { id: "forest", name: "Mono", light: "#f3f3f3", dark: "#767676" },
   { id: "rose", name: "Rose", light: "#f6dfe3", dark: "#c98a97" },
   { id: "night", name: "Night", light: "#8f9bb3", dark: "#3f4a63" },
 ];

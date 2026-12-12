@@ -1781,10 +1781,10 @@ p {
   --coord-dark: rgba(255, 248, 230, 0.85);
 }
 .board.theme-forest {
-  --light: #dcebd2;
-  --dark: #4f7a45;
-  --coord-light: rgba(30, 55, 25, 0.75);
-  --coord-dark: rgba(235, 245, 225, 0.85);
+  --light: #f3f3f3;
+  --dark: #767676;
+  --coord-light: rgba(40, 40, 40, 0.78);
+  --coord-dark: rgba(250, 250, 250, 0.9);
 }
 .board.theme-rose {
   --light: #f6dfe3;
