@@ -78,8 +78,8 @@ export const BOTS: BotProfile[] = [
   },
   {
     id: "tara",
-    name: "Lucas",
-    image: "/bots/lucas-vector.jpg",
+    name: "Emma",
+    image: "/bots/emma-vector.jpg",
     persona: "Warm and curious. Always trying a strange new idea.",
     elo: 1550,
     title: "The Trickster",
