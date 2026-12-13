@@ -462,6 +462,9 @@ export function useLocalBotGame({
 }
 
 export const LOCAL_BOT_COUNTRIES: Record<string, string> = BOTS.reduce(
-  (acc, b) => ({ ...acc, [b.id]: b.id === "magnus" ? "NO" : b.id === "greg" ? "RU" : "US" }),
+  (acc, b) => ({
+    ...acc,
+    [b.id]: b.id === "magnus" ? "NO" : b.id === "greg" ? "RU" : b.id === "carl" ? "GB" : "US",
+  }),
   {},
 );
