@@ -858,8 +858,8 @@ var BOTS = [
   },
   {
     id: "carl",
-    name: "Sofia",
-    image: "/bots/sofia-vector.jpg",
+    name: "Charleigh",
+    image: "/bots/charleigh-vector.jpg",
     persona: "Calm and tidy. Every move has a reason.",
     elo: 1250,
     title: "The Wall",

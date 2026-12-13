@@ -102,7 +102,7 @@ export async function POST(req: NextRequest) {
       kind: "bot" as const,
       id: bot.id,
       name: bot.name,
-      country: bot.id === "magnus" ? "NO" : bot.id === "carl" ? "DE" : bot.id === "tara" ? "FR" : "US",
+      country: bot.id === "magnus" ? "NO" : bot.id === "carl" ? "GB" : bot.id === "tara" ? "FR" : "US",
       rating: bot.elo,
       color: botColor as "w" | "b",
     };
