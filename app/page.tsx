@@ -557,7 +557,8 @@ export default function PlayPage() {
             <ModeEmblem mode={mode} size={26} flat /> {info.name} · {plainTime(tc)}
           </div>
           <div className="queue-sub">
-            Searching for a live opponent near {rating} Elo. You can cancel at any time.
+            Searching for any live opponent in this mode. We pair you with the first player who
+            joins. The clock can differ from yours. You can cancel at any time.
           </div>
           <div className="row gap-8" style={{ justifyContent: "center" }}>
             <span className="chip chip-green">

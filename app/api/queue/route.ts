@@ -13,11 +13,20 @@ function removeTicket(db: DB, key: string) {
   delete db.matches[key];
 }
 
+/** Closest free opponent: same mode only. Same clock first, then whoever waited longest. */
+function findOpponent(db: DB, entry: QueueEntry): QueueEntry | null {
+  const others = db.queue.filter((q) => q.key !== entry.key && q.mode === entry.mode);
+  if (!others.length) return null;
+  const sameClock = others.find((q) => q.tcId === entry.tcId);
+  if (sameClock) return sameClock;
+  return others.slice().sort((a, b) => a.joinedAt - b.joinedAt)[0];
+}
+
 function pairUp(db: DB, entry: QueueEntry): { game: GameDoc; color: "w" | "b" } | null {
-  const opponent = db.queue.find(
-    (q) => q.key !== entry.key && q.mode === entry.mode && q.tcId === entry.tcId,
-  );
+  const opponent = findOpponent(db, entry);
   if (!opponent) return null;
+  // Clock of the player who was already waiting, so a newcomer never changes their game.
+  const tcId = entry.joinedAt <= opponent.joinedAt ? entry.tcId : opponent.tcId;
   db.queue = db.queue.filter((q) => q.key !== entry.key && q.key !== opponent.key);
   const avatarFor = (profileId: string) =>
     db.profiles.find((p) => p.id === profileId)?.avatar ?? null;
@@ -26,7 +35,7 @@ function pairUp(db: DB, entry: QueueEntry): { game: GameDoc; color: "w" | "b" } 
   const black = firstIsWhite ? opponent : entry;
   const game = createGame({
     mode: entry.mode,
-    tcId: entry.tcId,
+    tcId,
     white: {
       kind: white.kind,
       id: white.profileId,
@@ -121,9 +130,9 @@ export async function GET(req: NextRequest) {
   }
   const queued = queue.find((q) => q.key === key);
   if (!queued) return NextResponse.json({ status: "idle" });
-  const opponent = queue.find(
-    (q) => q.key !== key && q.mode === queued.mode && q.tcId === queued.tcId,
-  );
+  const opponent =
+    queue.find((q) => q.key !== key && q.mode === queued.mode && q.tcId === queued.tcId) ??
+    queue.find((q) => q.key !== key && q.mode === queued.mode);
   if (!opponent) {
     return NextResponse.json({
       status: "waiting",
