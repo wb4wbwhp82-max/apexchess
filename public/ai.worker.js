@@ -822,8 +822,8 @@ function chooseMove(state, bot, timeMs) {
 var BOTS = [
   {
     id: "training",
-    name: "Milo",
-    image: "/bots/milo-vector.jpg",
+    name: "Ben",
+    image: "/bots/ben-vector.jpg",
     persona: "Friendly and a little nervous. Plays fast and laughs at his own mistakes.",
     elo: 400,
     title: "The New Guy",

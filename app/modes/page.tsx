@@ -93,7 +93,7 @@ export default function ModesPage() {
                   className="btn btn-secondary"
                   href={`/bot/training?mode=${m.id}&tc=5%2B0&color=w`}
                 >
-                  <Icon name="bot" size={15} /> Practice vs Milo
+                  <Icon name="bot" size={15} /> Practice vs Ben
                 </Link>
               </div>
             </div>

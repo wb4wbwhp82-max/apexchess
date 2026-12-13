@@ -368,7 +368,7 @@ export const LESSONS: LearnLesson[] = [
     title: "Play your first game",
     kicker: "Next step",
     body: [
-      "You know the board, the pieces and how to capture. Now play a full game against Milo, the 400-rated bot.",
+      "You know the board, the pieces and how to capture. Now play a full game against Ben, the 400-rated bot.",
       "The dots show your legal moves. Take your time. You can start a new game at any time.",
     ],
     tip: "Look for checks and captures first. Then make a plan.",
