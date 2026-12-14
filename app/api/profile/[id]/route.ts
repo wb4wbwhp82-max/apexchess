@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { GameDoc, loadDb, playerKey } from "@/lib/server/db";
+import { ratingCategoryFor } from "@/lib/ai/bots";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -58,9 +59,10 @@ export async function GET(_req: Request, ctx: Params) {
   const history = played
     .filter(({ game, color }) => game.rated && game.result?.elo?.[color]?.after !== undefined)
     .sort((a, b) => dateOf(a.game) - dateOf(b.game))
-    .slice(-20)
+    .slice(-80)
     .map(({ game, color }) => ({
       mode: game.mode,
+      category: ratingCategoryFor(game.tcId),
       date: dateOf(game),
       rating: game.result!.elo![color]!.after,
     }));
@@ -77,6 +79,8 @@ export async function GET(_req: Request, ctx: Params) {
       bestStreak: profile.bestStreak ?? 0,
       ratings: profile.ratings,
       stats: profile.stats,
+      ratingsByCategory: profile.ratingsByCategory ?? null,
+      statsByCategory: profile.statsByCategory ?? null,
     },
     recent,
     history,

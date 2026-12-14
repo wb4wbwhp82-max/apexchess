@@ -5,6 +5,8 @@ import { Mode } from "@/lib/engine/types";
 import { createGame } from "@/lib/server/games";
 import { timeControlById } from "@/lib/ai/bots";
 import { DB, GameDoc, QueueEntry } from "@/lib/server/db";
+import { categoryRating } from "@/lib/server/ratingCategories";
+import { bumpMetric } from "@/lib/server/metrics";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -95,22 +97,33 @@ export async function POST(req: NextRequest) {
     const existing = status(db, key);
     if (existing.status === "matched") return existing;
     db.queue = db.queue.filter((q) => q.key !== key);
+    const category = tc.category === "unlimited" ? null : tc.category;
     const entry: QueueEntry = {
       key,
       kind: identity.kind,
       profileId: identity.profile.id,
       name: identity.profile.name,
       country: identity.profile.country,
-      rating: identity.profile.ratings[body.mode!].rating,
+      rating: category
+        ? categoryRating(identity.profile, body.mode!, category).rating
+        : identity.profile.ratings[body.mode!].rating,
       mode: body.mode!,
       tcId: tc.id,
       joinedAt: Date.now(),
     };
     const paired = pairUp(db, entry);
-    if (paired) return { status: "matched" as const, gameId: paired.game.id, color: paired.color };
+    if (paired) {
+      return {
+        status: "matched" as const,
+        gameId: paired.game.id,
+        color: paired.color,
+        newGame: true,
+      };
+    }
     db.queue.push(entry);
     return { status: "waiting" as const, since: entry.joinedAt, waitMs: 0 };
   });
+  if ("newGame" in result) await bumpMetric("game_start");
   return NextResponse.json(result);
 }
 
@@ -147,9 +160,17 @@ export async function GET(req: NextRequest) {
     const entry = db.queue.find((q) => q.key === key);
     if (!entry) return { status: "idle" as const };
     const paired = pairUp(db, entry);
-    if (paired) return { status: "matched" as const, gameId: paired.game.id, color: paired.color };
+    if (paired) {
+      return {
+        status: "matched" as const,
+        gameId: paired.game.id,
+        color: paired.color,
+        newGame: true,
+      };
+    }
     return { status: "waiting" as const, since: entry.joinedAt, waitMs: Date.now() - entry.joinedAt };
   });
+  if ("newGame" in result) await bumpMetric("game_start");
   return NextResponse.json(result);
 }
 
