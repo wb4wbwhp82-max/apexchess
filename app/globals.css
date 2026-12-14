@@ -976,7 +976,7 @@ p {
 .arena-hero {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 296px;
+  grid-template-columns: minmax(0, 1fr) 400px;
   gap: 24px;
   align-items: stretch;
   padding: 26px 26px 22px;
@@ -1001,6 +1001,26 @@ p {
   background-position: 0 0, 26px 26px;
   mask-image: linear-gradient(90deg, #000 0%, rgba(0, 0, 0, 0.35) 55%, transparent 85%);
   -webkit-mask-image: linear-gradient(90deg, #000 0%, rgba(0, 0, 0, 0.35) 55%, transparent 85%);
+}
+.hero-art {
+  position: relative;
+  z-index: 1;
+  align-self: stretch;
+  min-height: 236px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid #4b4844;
+  background: #141311;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+.hero-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 63% 55%;
+  transform: scale(1.34);
+  transform-origin: 63% 55%;
 }
 .hero-copy {
   position: relative;
@@ -3655,6 +3675,9 @@ p {
     grid-template-columns: 1fr;
     gap: 16px;
   }
+  .hero-art {
+    min-height: 214px;
+  }
   .hero-feature {
     flex-direction: row;
     justify-content: flex-start;
@@ -5110,7 +5133,8 @@ p {
   }
 }
 @media (max-width: 560px) {
-  .hero-pieces {
+  .hero-pieces,
+  .hero-art {
     display: none;
   }
   .review-stats {

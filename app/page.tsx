@@ -8,7 +8,6 @@ import { ModeEmblem } from "@/components/ModeEmblem";
 import { Modal } from "@/components/Modal";
 import { Avatar } from "@/components/Avatar";
 import { Flag } from "@/components/Flag";
-import { PieceSvg } from "@/components/Pieces";
 import { questsDone, useQuests } from "@/lib/client/quests";
 import { useSession, useToast } from "@/components/Providers";
 import { BOTS, MODE_INFO, TIME_CONTROLS, modeInfo, timeControlById } from "@/lib/ai/bots";
@@ -212,9 +211,6 @@ export default function PlayPage() {
   const modesRef = useRef<HTMLDivElement>(null);
   const pollRef = useRef(false);
 
-  const scrollToModes = useCallback(() => {
-    modesRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, []);
   useEffect(() => {
     if (!queue) return;
     if (pollRef.current) return;
@@ -372,27 +368,8 @@ export default function PlayPage() {
           </div>
         </div>
 
-        <div className="hero-feature" data-mode={mode}>
-          <div className="hero-orbit" aria-hidden="true" />
-          <ModeEmblem mode={mode} size={96} className="hero-emblem" />
-          <div className="hf-copy">
-            <div className="hf-name">{info.name}</div>
-            <div className="hf-tag">{info.tagline}</div>
-          </div>
-          <div className="hf-tags">
-            <span className="chip">
-              {info.size}×{info.size} board
-            </span>
-            <span className="chip">{MODE_FEATURES[mode][0]}</span>
-          </div>
-          <button className="hf-switch" onClick={scrollToModes}>
-            Change mode <Icon name="chevronDown" size={12} />
-          </button>
-        </div>
-        <div className="hero-pieces" aria-hidden="true">
-          <span className="hp hp-1"><PieceSvg kind="n" color="w" /></span>
-          <span className="hp hp-2"><PieceSvg kind="q" color="b" /></span>
-          <span className="hp hp-3"><PieceSvg kind="p" color="w" /></span>
+        <div className="hero-art" aria-hidden="true">
+          <img src="/concepts/hero-mate.webp" alt="" />
         </div>
       </section>
 
