@@ -24,6 +24,41 @@ function plainTime(t: { initial: number; increment: number }): string {
   return t.increment > 0 ? `${minutes} min + ${t.increment} sec` : `${minutes} min, no bonus`;
 }
 
+// Count from the last shown Elo to the new one. A clock change updates the number smoothly.
+function CountUp({ value, duration = 220 }: { value: number; duration?: number }) {
+  const [shown, setShown] = useState(value);
+  const shownRef = useRef(value);
+
+  useEffect(() => {
+    shownRef.current = shown;
+  }, [shown]);
+
+  useEffect(() => {
+    const from = shownRef.current;
+    if (from === value) return;
+    if (
+      typeof window === "undefined" ||
+      !window.matchMedia ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      setShown(value);
+      return;
+    }
+    let frame = 0;
+    const start = performance.now();
+    const step = (now: number) => {
+      const p = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - p, 3);
+      setShown(Math.round(from + (value - from) * eased));
+      if (p < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [value, duration]);
+
+  return <>{shown}</>;
+}
+
 const MODE_FEATURES: Record<Mode, string[]> = {
   standard: ["Classic rules"],
   mutate: ["Copy moves"],
@@ -91,6 +126,8 @@ export default function PlayPage() {
   const [leaders, setLeaders] = useState<LeaderboardRow[]>([]);
   const [liveGames, setLiveGames] = useState<ActiveGame[]>([]);
   const [live, setLive] = useState<{ waiting: LiveWaiting[]; games: LiveGame[] } | null>(null);
+  const heroRef = useRef<HTMLElement | null>(null);
+  const [heroGone, setHeroGone] = useState(false);
 
   const tc = useMemo(() => timeControlById(tcId), [tcId]);
   const category = tc.category;
@@ -311,6 +348,18 @@ export default function PlayPage() {
   const elapsed = queue ? Math.max(0, now - queue.since) : 0;
   const showBotOffer = elapsed >= 10000;
 
+  // Show the small rating chip on a phone after the hero scrolls out of view.
+  useEffect(() => {
+    const el = heroRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setHeroGone(!entry.isIntersecting && entry.boundingClientRect.top < 0),
+      { threshold: 0 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   const dailyStreak = useMemo(() => {
     if (typeof window === "undefined") return 0;
     try {
@@ -325,7 +374,7 @@ export default function PlayPage() {
 
   return (
     <>
-      <section className="arena-hero" aria-label="Welcome">
+      <section className="arena-hero" aria-label="Welcome" ref={heroRef}>
         <div className="hero-copy">
           <div className="eyebrow">ApexChess arena</div>
           <h1 className="hero-title">
@@ -348,7 +397,7 @@ export default function PlayPage() {
           </div>
           <div className="hero-stats">
             <div className="hero-stat">
-              <b>{loading ? "…" : rating}</b>
+              <b>{loading ? "…" : <CountUp value={rating} />}</b>
               <span>{ratingLabel} Elo</span>
               <div className="hero-clock" role="group" aria-label="Choose the rating clock">
                 {CATEGORIES.filter((c) => c.id !== "unlimited").map((c) => (
@@ -393,6 +442,18 @@ export default function PlayPage() {
           <img src="/concepts/hero-mate.webp" alt="" />
         </div>
       </section>
+
+      <button
+        className={`hero-rating-dock${heroGone ? " show" : ""}`}
+        aria-hidden={!heroGone}
+        tabIndex={heroGone ? 0 : -1}
+        aria-label={`${category === "unlimited" ? "Overall" : category} rating ${rating}. Back to top`}
+        onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+      >
+        <span className="hrd-cat">{category === "unlimited" ? "Overall" : category}</span>
+        <b>{loading ? "…" : <CountUp value={rating} />}</b>
+        <span className="hrd-unit">Elo</span>
+      </button>
 
       <div className="section-head" ref={modesRef}>
         <div>
