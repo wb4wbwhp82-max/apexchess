@@ -33,7 +33,7 @@ export function CountUp({
     const from = fromRef.current;
     const start = performance.now();
     const tick = (now: number) => {
-      const p = Math.min(1, (now - start) / duration);
+      const p = Math.min(1, Math.max(0, (now - start) / duration));
       const eased = 1 - Math.pow(1 - p, 3);
       const next = Math.round(from + (value - from) * eased);
       fromRef.current = next;
