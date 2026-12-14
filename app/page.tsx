@@ -104,6 +104,12 @@ export default function PlayPage() {
   const rating = ratingInfo.rating;
   const games = ratingInfo.games;
   const ratingLabel = ratedCategory ? `${info.short} ${ratedCategory}` : info.short;
+  const ratingFor = (modeId: Mode) => {
+    if (!profile) return 500;
+    return ratedCategory
+      ? profile.ratingsByCategory?.[modeId]?.[ratedCategory]?.rating ?? profile.ratings[modeId].rating
+      : profile.ratings[modeId].rating;
+  };
   const daily = useMemo(() => dailyPuzzle(), []);
   const dailyNumber = useMemo(() => puzzleNumberForToday(), []);
   const botFallback = useMemo(() => {
@@ -344,6 +350,21 @@ export default function PlayPage() {
             <div className="hero-stat">
               <b>{loading ? "…" : rating}</b>
               <span>{ratingLabel} Elo</span>
+              <div className="hero-clock" role="group" aria-label="Choose the rating clock">
+                {CATEGORIES.filter((c) => c.id !== "unlimited").map((c) => (
+                  <button
+                    key={c.id}
+                    className={`hero-clock-btn${category === c.id ? " active" : ""}`}
+                    aria-pressed={category === c.id}
+                    onClick={() => {
+                      const first = TIME_CONTROLS.find((t) => t.category === c.id);
+                      if (first) setTcId(first.id);
+                    }}
+                  >
+                    {c.label}
+                  </button>
+                ))}
+              </div>
             </div>
             <div className="hero-stat">
               <b>{games}</b>
@@ -396,8 +417,17 @@ export default function PlayPage() {
               >
                 <span className="mode-card-head">
                   <ModeEmblem mode={m.id} size={56} />
-                  <span className="mode-check">
-                    <Icon name="check" size={12} />
+                  <span className="mode-card-side">
+                    <span
+                      className="mode-rating-chip"
+                      title={`${m.name} ${ratedCategory ?? "overall"} rating`}
+                    >
+                      {loading ? "…" : ratingFor(m.id)}
+                      {ratedCategory && <small>{ratedCategory}</small>}
+                    </span>
+                    <span className="mode-check">
+                      <Icon name="check" size={12} />
+                    </span>
                   </span>
                 </span>
                 <span className="mode-name">{m.name}</span>

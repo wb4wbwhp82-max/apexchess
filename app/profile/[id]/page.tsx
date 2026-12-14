@@ -86,6 +86,26 @@ function sparkline(values: number[]) {
   return { line, area, points, min, max };
 }
 
+function RatingTrend({ values }: { values: number[] }) {
+  const series = sparkline(values);
+  if (!series) return <span className={styles.trendEmpty} aria-hidden="true">—</span>;
+  const last = series.points[series.points.length - 1];
+  return (
+    <svg className={styles.trend} viewBox="0 0 320 92" aria-hidden="true">
+      <polyline
+        points={series.line}
+        fill="none"
+        stroke="#81b64c"
+        strokeWidth={1.6}
+        strokeLinejoin="round"
+        strokeLinecap="round"
+        vectorEffect="non-scaling-stroke"
+      />
+      <circle cx={last.x} cy={last.y} r={7} fill="#c9f29a" />
+    </svg>
+  );
+}
+
 export default function ProfilePage() {
   const params = useParams<{ id: string }>();
   const id = params?.id;
@@ -288,6 +308,9 @@ export default function ProfilePage() {
             profile.ratingsByCategory?.[mode.id]?.[graphCategory] ?? profile.ratings[mode.id];
           const stat =
             profile.statsByCategory?.[mode.id]?.[graphCategory] ?? profile.stats[mode.id];
+          const trend = data.history
+            .filter((point) => point.mode === mode.id && point.category === graphCategory)
+            .map((point) => point.rating);
           return (
             <button
               key={mode.id}
@@ -300,9 +323,12 @@ export default function ProfilePage() {
               <span className={styles.modeTop}>
                 <ModeEmblem mode={mode.id} size={28} flat />
                 <span className={styles.modeName}>{mode.short}</span>
-                <b className={styles.modeRating}>
-                  <CountUp value={rating.rating} />
-                </b>
+                <span className={styles.modeRight}>
+                  <RatingTrend values={trend} />
+                  <b className={styles.modeRating}>
+                    <CountUp value={rating.rating} />
+                  </b>
+                </span>
               </span>
               <span className={styles.modeMeta}>
                 <span>{graphCategory} · {rating.games} games</span>

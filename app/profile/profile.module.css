@@ -98,8 +98,34 @@
   font-weight: 800;
 }
 
-.modeRating {
+.modeRight {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
   margin-left: auto;
+}
+
+.trend {
+  display: block;
+  width: 62px;
+  height: 20px;
+  flex: 0 0 auto;
+  overflow: visible;
+}
+
+.trendEmpty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 62px;
+  height: 20px;
+  flex: 0 0 auto;
+  color: var(--muted-2);
+  font-size: 11px;
+}
+
+.modeRating {
+  margin-left: 0;
   font-size: 20px;
   font-weight: 900;
   line-height: 1;
