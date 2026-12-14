@@ -4,14 +4,22 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Avatar } from "@/components/Avatar";
+import { ChallengePlayer } from "@/components/ChallengePlayer";
 import { Flag } from "@/components/Flag";
 import { Icon } from "@/components/Icon";
 import { ModeEmblem } from "@/components/ModeEmblem";
 import { OwnerBadge, isOwner } from "@/components/OwnerBadge";
+import { useSession } from "@/components/Providers";
 import { ApiError, api, timeAgo } from "@/lib/client/api";
 import { EloChange, RatingInfo, StatsInfo } from "@/lib/client/types";
 import { MODE_INFO } from "@/lib/ai/bots";
-import { Mode } from "@/lib/engine/types";
+import { Mode, RatingCategory } from "@/lib/engine/types";
+
+const CATEGORIES: { id: RatingCategory; label: string }[] = [
+  { id: "bullet", label: "Bullet" },
+  { id: "blitz", label: "Blitz" },
+  { id: "rapid", label: "Rapid" },
+];
 import styles from "../profile.module.css";
 
 interface ProfileData {
@@ -25,6 +33,8 @@ interface ProfileData {
   bestStreak: number;
   ratings: Record<Mode, RatingInfo>;
   stats: Record<Mode, StatsInfo>;
+  ratingsByCategory: Record<Mode, Record<RatingCategory, RatingInfo>> | null;
+  statsByCategory: Record<Mode, Record<RatingCategory, StatsInfo>> | null;
 }
 
 interface RecentGame {
@@ -42,6 +52,7 @@ interface RecentGame {
 
 interface HistoryPoint {
   mode: Mode;
+  category: RatingCategory | null;
   date: number;
   rating: number;
 }
@@ -78,9 +89,11 @@ export default function ProfilePage() {
   const params = useParams<{ id: string }>();
   const id = params?.id;
   const router = useRouter();
+  const { profile: me } = useSession();
   const [data, setData] = useState<ProfileResponse | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "missing" | "error">("loading");
   const [graphMode, setGraphMode] = useState<Mode>("standard");
+  const [graphCategory, setGraphCategory] = useState<RatingCategory>("blitz");
   const [reload, setReload] = useState(0);
 
   useEffect(() => {
@@ -95,11 +108,26 @@ export default function ProfilePage() {
         if (stop) return;
         setData(res);
         setStatus("ready");
-        const best = MODE_INFO.reduce(
-          (winner, mode) =>
-            res.profile.ratings[mode.id].games > res.profile.ratings[winner.id].games ? mode : winner,
-          MODE_INFO[0],
+        const categoryGames = (category: RatingCategory) =>
+          MODE_INFO.reduce(
+            (sum, mode) => sum + (res.profile.ratingsByCategory?.[mode.id]?.[category]?.games ?? 0),
+            0,
+          );
+        const bestCategory = (["bullet", "blitz", "rapid"] as const).reduce(
+          (winner, category) =>
+            categoryGames(category) > categoryGames(winner) ? category : winner,
+          "blitz" as RatingCategory,
         );
+        if (categoryGames(bestCategory) > 0) setGraphCategory(bestCategory);
+        const best = MODE_INFO.reduce((winner, mode) => {
+          const games =
+            res.profile.ratingsByCategory?.[mode.id]?.[bestCategory]?.games ??
+            res.profile.ratings[mode.id].games;
+          const winGames =
+            res.profile.ratingsByCategory?.[winner.id]?.[bestCategory]?.games ??
+            res.profile.ratings[winner.id].games;
+          return games > winGames ? mode : winner;
+        }, MODE_INFO[0]);
         setGraphMode(best.id);
       })
       .catch((err) => {
@@ -113,10 +141,16 @@ export default function ProfilePage() {
 
   const profile = data?.profile;
   const points = useMemo(
-    () => (data ? data.history.filter((point) => point.mode === graphMode) : []),
-    [data, graphMode],
+    () =>
+      data
+        ? data.history.filter(
+            (point) => point.mode === graphMode && point.category === graphCategory,
+          )
+        : [],
+    [data, graphMode, graphCategory],
   );
   const graph = useMemo(() => sparkline(points.map((point) => point.rating)), [points]);
+  const isSelf = !!me && !!profile && me.id === profile.id && me.kind === profile.kind;
 
   if (status === "loading") {
     return (
@@ -197,6 +231,11 @@ export default function ProfilePage() {
           <span className={`chip${profile.kind === "user" ? " chip-green" : ""}`}>
             {profile.kind === "guest" ? "GUEST" : "MEMBER"}
           </span>
+          {me && !isSelf && (
+            <ChallengePlayer
+              target={{ id: profile.id, kind: profile.kind, name: profile.name }}
+            />
+          )}
           <Link href="/leaderboard" className="btn btn-secondary btn-sm">
             <Icon name="chevronLeft" size={14} /> Back to leaderboard
           </Link>
@@ -222,10 +261,32 @@ export default function ProfilePage() {
         </div>
       </div>
 
+      <div className="panel mode-tabs" style={{ padding: 6, display: "inline-flex", gap: 2, marginBottom: 16 }}>
+        {CATEGORIES.map((c) => (
+          <button
+            key={c.id}
+            className={`tc-tab${graphCategory === c.id ? " active" : ""}`}
+            style={{ borderBottom: 0, borderRadius: 5, padding: "7px 13px", marginBottom: 0 }}
+            onClick={() => setGraphCategory(c.id)}
+          >
+            {c.label}
+          </button>
+        ))}
+      </div>
+
+      {!profile.ratingsByCategory && (
+        <p className="small muted" style={{ marginTop: -6, marginBottom: 12 }}>
+          This player has no games since the clock split. The old overall rating shows in each group
+          until they play a clock game.
+        </p>
+      )}
+
       <div className={styles.modeGrid}>
         {MODE_INFO.map((mode) => {
-          const rating = profile.ratings[mode.id];
-          const stat = profile.stats[mode.id];
+          const rating =
+            profile.ratingsByCategory?.[mode.id]?.[graphCategory] ?? profile.ratings[mode.id];
+          const stat =
+            profile.statsByCategory?.[mode.id]?.[graphCategory] ?? profile.stats[mode.id];
           return (
             <button
               key={mode.id}
@@ -233,7 +294,7 @@ export default function ProfilePage() {
               className={`card card-pad ${styles.modeCard}${graphMode === mode.id ? ` ${styles.modeCardActive}` : ""}`}
               onClick={() => setGraphMode(mode.id)}
               aria-pressed={graphMode === mode.id}
-              aria-label={`Show ${mode.name} rating history`}
+              aria-label={`Show ${mode.name} ${graphCategory} rating history`}
             >
               <span className={styles.modeTop}>
                 <ModeEmblem mode={mode.id} size={28} flat />
@@ -241,7 +302,7 @@ export default function ProfilePage() {
                 <b className={styles.modeRating}>{rating.rating}</b>
               </span>
               <span className={styles.modeMeta}>
-                <span>{rating.games} games</span>
+                <span>{graphCategory} · {rating.games} games</span>
                 <span>
                   {stat.wins}W · {stat.draws}D · {stat.losses}L
                 </span>
@@ -256,13 +317,17 @@ export default function ProfilePage() {
           <div>
             <div className="card-title">Rating history</div>
             <div className="small muted">
-              {graphName} ·{" "}
+              {graphName} · {graphCategory} ·{" "}
               {points.length
                 ? `last ${points.length} rated game${points.length === 1 ? "" : "s"}`
                 : "no rated games yet"}
             </div>
           </div>
-          <span className="chip chip-green">{profile.ratings[graphMode].rating} Elo</span>
+          <span className="chip chip-green">
+            {(profile.ratingsByCategory?.[graphMode]?.[graphCategory] ?? profile.ratings[graphMode])
+              .rating}{" "}
+            Elo
+          </span>
         </div>
         {graph ? (
           <div>
@@ -307,11 +372,11 @@ export default function ProfilePage() {
           </div>
         ) : (
           <div className={styles.emptyGraph}>
-            No rated games in {graphName} yet. Play a rated game to start the line.
+            No rated {graphCategory} games in {graphName} yet. Play a rated game to start the line.
           </div>
         )}
         <p className="small muted" style={{ marginTop: 10 }}>
-          Pick a mode card to change the graph.
+          Pick a clock group and a mode card to change the graph.
         </p>
       </div>
 

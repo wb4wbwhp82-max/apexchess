@@ -4,8 +4,9 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { api, getGuestId, getGuestName, setGuestName } from "@/lib/client/api";
 import { MeResponse, PublicProfile } from "@/lib/client/types";
 import { setSoundEnabled } from "@/lib/client/sound";
+import { MetricBeacon } from "./MetricBeacon";
 import { CoachId, DEFAULT_COACH } from "@/lib/coaches";
-import { Mode } from "@/lib/engine/types";
+import { Mode, RatingCategory } from "@/lib/engine/types";
 
 export type BoardTheme =
   | "green"
@@ -68,7 +69,12 @@ interface SessionValue {
   isUser: boolean;
   countries: string[];
   refresh: () => Promise<void>;
-  applyRating: (mode: Mode, rating: number, delta?: number) => void;
+  applyRating: (
+    mode: Mode,
+    rating: number,
+    delta?: number,
+    category?: RatingCategory | null,
+  ) => void;
   lastEloChange: { mode: Mode; delta: number; key: number } | null;
   logout: () => Promise<void>;
   updateProfile: (patch: { name?: string; country?: string; avatar?: string | null }) => Promise<void>;
@@ -123,15 +129,51 @@ export function Providers({ children }: { children: React.ReactNode }) {
 
   // Show the new Elo as soon as the game says it changed. The server result is
   // the source of truth, so the header does not wait for the next profile load.
-  const applyRating = useCallback((mode: Mode, rating: number, delta = 0) => {
-    setProfile((p) => {
-      if (!p) return p;
-      const current = p.ratings[mode];
-      if (!current || current.rating === rating) return p;
-      return { ...p, ratings: { ...p.ratings, [mode]: { ...current, rating } } };
-    });
-    if (delta !== 0) setLastEloChange({ mode, delta, key: Date.now() });
-  }, []);
+  const applyRating = useCallback(
+    (mode: Mode, rating: number, delta = 0, category?: RatingCategory | null) => {
+      setProfile((p) => {
+        if (!p) return p;
+        if (category) {
+          const base = p.ratingsByCategory ?? {
+            standard: {
+              bullet: p.ratings.standard,
+              blitz: p.ratings.standard,
+              rapid: p.ratings.standard,
+            },
+            mutate: {
+              bullet: p.ratings.mutate,
+              blitz: p.ratings.mutate,
+              rapid: p.ratings.mutate,
+            },
+            shrink: {
+              bullet: p.ratings.shrink,
+              blitz: p.ratings.shrink,
+              rapid: p.ratings.shrink,
+            },
+            royale: {
+              bullet: p.ratings.royale,
+              blitz: p.ratings.royale,
+              rapid: p.ratings.royale,
+            },
+          };
+          const modeRatings = base[mode];
+          if (modeRatings[category].rating === rating) return p;
+          return {
+            ...p,
+            ratingsByCategory: {
+              ...base,
+              [mode]: { ...modeRatings, [category]: { ...modeRatings[category], rating } },
+            },
+          };
+        }
+        const current = p.ratings[mode];
+        if (!current || current.rating === rating) return p;
+        return { ...p, ratings: { ...p.ratings, [mode]: { ...current, rating } } };
+      });
+      if (delta !== 0) setLastEloChange({ mode, delta, key: Date.now() });
+    },
+    [],
+  );
 
   // Another tab may have finished a rated game. Refresh this one when it is
   // shown again, but not more than once every 20 seconds.
@@ -241,6 +283,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
               </div>
             ))}
           </div>
+          <MetricBeacon />
         </ToastContext.Provider>
       </SettingsContext.Provider>
     </SessionContext.Provider>

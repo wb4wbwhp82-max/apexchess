@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { GameState, Mode } from "../engine/types";
+import { GameState, Mode, RatingCategory } from "../engine/types";
 
 export type PlayerKind = "user" | "guest" | "bot";
 
@@ -15,6 +15,9 @@ export interface Stats {
   draws: number;
 }
 
+export type CategoryRatings = Record<RatingCategory, Rating>;
+export type CategoryStats = Record<RatingCategory, Stats>;
+
 export interface Profile {
   id: string;
   kind: "user" | "guest";
@@ -27,6 +30,9 @@ export interface Profile {
   avatar?: string;
   ratings: Record<Mode, Rating>;
   stats: Record<Mode, Stats>;
+  /** Bullet, blitz and rapid ratings per mode, added after launch. */
+  ratingsByCategory?: Record<Mode, CategoryRatings>;
+  statsByCategory?: Record<Mode, CategoryStats>;
   /** Current win streak, across all modes. */
   streak?: number;
   bestStreak?: number;
@@ -87,6 +93,8 @@ export interface DuelDoc {
   host: GamePlayer;
   gameId: string | null;
   createdAt: number;
+  /** A direct challenge is for this player only. */
+  target?: { kind: "user" | "guest"; id: string; name: string } | null;
 }
 
 export interface QueueEntry {
@@ -152,20 +160,20 @@ function normalize(parsed: Partial<DB>): DB {
 }
 
 /** The binding is injected by the Worker. Local `next dev` has no binding and uses the JSON file. */
-interface D1Result {
+export interface D1Result {
   success: boolean;
   meta?: { changes?: number };
   results?: unknown[];
 }
 
-interface D1Statement {
+export interface D1Statement {
   bind(...values: unknown[]): D1Statement;
   first<T>(): Promise<T | null>;
   all<T>(): Promise<{ results?: T[] }>;
   run(): Promise<D1Result>;
 }
 
-interface D1Database {
+export interface D1Database {
   prepare(sql: string): D1Statement;
   batch(statements: D1Statement[]): Promise<D1Result[]>;
 }
@@ -178,6 +186,11 @@ function getD1(): D1Database | null {
   const binding = context?.env?.DB;
   if (!binding || typeof (binding as D1Database).prepare !== "function") return null;
   return binding as D1Database;
+}
+
+/** Table-backed counters use this, so they never take the document lock. */
+export function getD1Binding(): D1Database | null {
+  return getD1();
 }
 
 let d1Setup: Promise<void> | null = null;

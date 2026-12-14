@@ -53,6 +53,31 @@ type ActiveGame = {
   lastAt: number;
 };
 
+type LiveWaiting = {
+  profileId: string;
+  kind: "user" | "guest";
+  name: string;
+  rating: number;
+  country: string;
+  avatar: string | null;
+  mode: Mode;
+  tcId: string;
+  waitMs: number;
+};
+
+type LiveGame = {
+  id: string;
+  mode: Mode;
+  tcId: string;
+  rated: boolean;
+  moves: number;
+  lastAt: number;
+  players: {
+    w: { name: string; rating: number; country: string; avatar: string | null };
+    b: { name: string; rating: number; country: string; avatar: string | null };
+  };
+};
+
 export default function PlayPage() {
   const { profile, loading, openAuth } = useSession();
   const profileId = profile?.id ?? null;
@@ -66,12 +91,20 @@ export default function PlayPage() {
   const [challengeOpen, setChallengeOpen] = useState(false);
   const [leaders, setLeaders] = useState<LeaderboardRow[]>([]);
   const [liveGames, setLiveGames] = useState<ActiveGame[]>([]);
+  const [live, setLive] = useState<{ waiting: LiveWaiting[]; games: LiveGame[] } | null>(null);
 
   const tc = useMemo(() => timeControlById(tcId), [tcId]);
   const category = tc.category;
+  const ratedCategory = category === "unlimited" ? null : category;
   const info = modeInfo(mode);
-  const rating = profile?.ratings[mode].rating ?? 500;
-  const games = profile?.ratings[mode].games ?? 0;
+  const ratingInfo = profile
+    ? ratedCategory
+      ? profile.ratingsByCategory?.[mode]?.[ratedCategory] ?? profile.ratings[mode]
+      : profile.ratings[mode]
+    : { rating: 500, games: 0 };
+  const rating = ratingInfo.rating;
+  const games = ratingInfo.games;
+  const ratingLabel = ratedCategory ? `${info.short} ${ratedCategory}` : info.short;
   const daily = useMemo(() => dailyPuzzle(), []);
   const dailyNumber = useMemo(() => puzzleNumberForToday(), []);
   const botFallback = useMemo(() => {
@@ -98,7 +131,9 @@ export default function PlayPage() {
 
   useEffect(() => {
     let stop = false;
-    api<{ rows: LeaderboardRow[] }>(`/api/leaderboard?mode=${mode}`)
+    api<{ rows: LeaderboardRow[] }>(
+      `/api/leaderboard?mode=${mode}&category=${ratedCategory ?? "blitz"}`,
+    )
       .then((res) => {
         if (!stop) setLeaders(res.rows.slice(0, 5));
       })
@@ -106,7 +141,29 @@ export default function PlayPage() {
     return () => {
       stop = true;
     };
-  }, [mode]);
+  }, [mode, ratedCategory]);
+
+  // A short public list of who is waiting and what is being played.
+  useEffect(() => {
+    let stop = false;
+    const load = () => {
+      if (document.visibilityState === "hidden") return;
+      api<{ waiting: LiveWaiting[]; games: LiveGame[] }>("/api/live")
+        .then((res) => {
+          if (!stop) setLive({ waiting: res.waiting, games: res.games });
+        })
+        .catch(() => undefined);
+    };
+    load();
+    const id = window.setInterval(load, 15_000);
+    const onVisible = () => load();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      stop = true;
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, []);
 
   useEffect(() => {
     if (!queue) return;
@@ -194,29 +251,34 @@ export default function PlayPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [queue !== null, mode, tcId, router]);
 
-  const startQueue = useCallback(async () => {
-    if (!profile) return;
-    if (tc.category === "unlimited") {
-      router.push(`/bots?mode=${mode}`);
-      return;
-    }
-    setQueueError(null);
-    setQueue({ status: "waiting", since: Date.now(), waitMs: 0 });
-    try {
-      const res = await api<{ status: string; gameId?: string; since?: number; waitMs?: number }>(
-        "/api/queue",
-        { method: "POST", body: JSON.stringify({ mode, tcId }) },
-      );
-      if (res.status === "matched" && res.gameId) {
-        router.push(`/game/${res.gameId}`);
+  const startQueueFor = useCallback(
+    async (nextMode: Mode, nextTcId: string) => {
+      if (!profile) return;
+      if (timeControlById(nextTcId).category === "unlimited") {
+        router.push(`/bots?mode=${nextMode}`);
         return;
       }
-      setQueue({ status: "waiting", since: res.since ?? Date.now(), waitMs: res.waitMs ?? 0 });
-    } catch (err) {
-      setQueue(null);
-      setQueueError(err instanceof Error ? err.message : "Could not join the queue.");
-    }
-  }, [mode, profile, router, tc.category, tcId]);
+      setQueueError(null);
+      setQueue({ status: "waiting", since: Date.now(), waitMs: 0 });
+      try {
+        const res = await api<{ status: string; gameId?: string; since?: number; waitMs?: number }>(
+          "/api/queue",
+          { method: "POST", body: JSON.stringify({ mode: nextMode, tcId: nextTcId }) },
+        );
+        if (res.status === "matched" && res.gameId) {
+          router.push(`/game/${res.gameId}`);
+          return;
+        }
+        setQueue({ status: "waiting", since: res.since ?? Date.now(), waitMs: res.waitMs ?? 0 });
+      } catch (err) {
+        setQueue(null);
+        setQueueError(err instanceof Error ? err.message : "Could not join the queue.");
+      }
+    },
+    [profile, router],
+  );
+
+  const startQueue = useCallback(() => startQueueFor(mode, tcId), [startQueueFor, mode, tcId]);
 
   const cancelQueue = useCallback(async () => {
     setQueue(null);
@@ -229,6 +291,20 @@ export default function PlayPage() {
     setQueue(null);
     router.push(`/bot/${botFallback.id}?mode=${mode}&tc=${encodeURIComponent(tcId)}&color=random`);
   }, [botFallback.id, mode, router, tcId]);
+
+  const joinWaiting = useCallback(
+    (entry: LiveWaiting) => {
+      setMode(entry.mode);
+      setTcId(entry.tcId);
+      void startQueueFor(entry.mode, entry.tcId);
+    },
+    [startQueueFor],
+  );
+
+  const otherWaiting =
+    live?.waiting.filter(
+      (entry) => !(profile && entry.profileId === profile.id && entry.kind === profile.kind),
+    ) ?? [];
 
   const elapsed = queue ? Math.max(0, now - queue.since) : 0;
   const showBotOffer = elapsed >= 10000;
@@ -271,7 +347,7 @@ export default function PlayPage() {
           <div className="hero-stats">
             <div className="hero-stat">
               <b>{loading ? "…" : rating}</b>
-              <span>{info.short} Elo</span>
+              <span>{ratingLabel} Elo</span>
             </div>
             <div className="hero-stat">
               <b>{games}</b>
@@ -423,7 +499,7 @@ export default function PlayPage() {
             <p className="small muted" style={{ marginTop: 10 }}>
               {tc.category === "unlimited"
                 ? "Unlimited games are unrated. Use a bot match or a friend link."
-                : "Live opponents are matched by mode and time control. If nobody appears in 10 seconds, you can play a bot at your level."}
+                : "Live opponents are matched by mode. We try the same time control first, then the player who waited longest. If nobody appears in 10 seconds, you can play a bot at your level."}
             </p>
           </div>
         </div>
@@ -451,6 +527,65 @@ export default function PlayPage() {
               </Link>
             </div>
           )}
+
+          <div className="card live-now">
+            <div className="card-head">
+              <span className="card-title">Live now</span>
+              <span className="chip chip-green">
+                <span className="live-dot" /> {otherWaiting.length} waiting
+              </span>
+            </div>
+            {!live ? (
+              <div className="live-empty">Checking the lobby…</div>
+            ) : otherWaiting.length === 0 && live.games.length === 0 ? (
+              <div className="live-empty">
+                No one is waiting. Start a game and your name appears here.
+              </div>
+            ) : (
+              <>
+                {otherWaiting.map((entry) => (
+                  <div className="live-row" key={`${entry.kind}:${entry.profileId}`}>
+                    <Avatar
+                      name={entry.name}
+                      size={26}
+                      kind={entry.kind}
+                      accent="#81b64c"
+                      src={entry.avatar}
+                    />
+                    <div className="live-copy">
+                      <b>{entry.name}</b>
+                      <span>
+                        <Flag code={entry.country} size={12} /> {modeInfo(entry.mode).short} ·{" "}
+                        {entry.tcId}
+                      </span>
+                    </div>
+                    <button className="btn btn-secondary btn-sm" onClick={() => joinWaiting(entry)}>
+                      Play
+                    </button>
+                  </div>
+                ))}
+                {live.games.length > 0 && (
+                  <>
+                    <div className="live-sub">Games in play</div>
+                    {live.games.slice(0, 4).map((g) => (
+                      <Link href={`/game/${g.id}`} className="live-row live-game" key={g.id}>
+                        <ModeEmblem mode={g.mode} size={24} flat />
+                        <div className="live-copy">
+                          <b>
+                            {g.players.w.name} vs {g.players.b.name}
+                          </b>
+                          <span>
+                            {modeInfo(g.mode).short} · {g.tcId} · {Math.ceil(g.moves / 2)} moves
+                          </span>
+                        </div>
+                        <span className="live-watch">Watch</span>
+                      </Link>
+                    ))}
+                  </>
+                )}
+              </>
+            )}
+          </div>
 
           <div className="mini-puzzle">
             <div className="eyebrow" style={{ marginBottom: 4 }}>
@@ -499,7 +634,7 @@ export default function PlayPage() {
 
           <div className="card">
             <div className="card-head">
-              <span className="card-title">{info.short} top players</span>
+              <span className="card-title">{ratingLabel} top players</span>
               <Link href="/leaderboard" className="small link">
                 Full table
               </Link>
@@ -532,9 +667,10 @@ export default function PlayPage() {
               <Icon name="info" size={15} />
             </div>
             <p className="small muted">
-              Each mode has its own rating, and you start at 500. New players move fast, then settle in.
-              Guests keep their rating in this browser. Only members show on the leaderboard. A draw never
-              lowers your rating.
+              Each mode has its own rating, and you start at 500. Bullet, blitz and rapid have a
+              separate rating in each mode. New players move fast, then settle in. Guests keep their
+              rating in this browser. Only members show on the leaderboard. A draw never lowers your
+              rating.
             </p>
           </div>
         </div>
@@ -564,7 +700,7 @@ export default function PlayPage() {
             <span className="chip chip-green">
               <Flag code={profile?.country} size={13} /> {profile?.name ?? "Guest"}
             </span>
-            <span className="chip">{profile?.ratings[mode].rating ?? 500} Elo</span>
+            <span className="chip">{rating} Elo</span>
           </div>
           {showBotOffer && (
             <div className="queue-bot">

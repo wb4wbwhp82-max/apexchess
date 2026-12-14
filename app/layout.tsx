@@ -6,15 +6,48 @@ import { Sidebar } from "@/components/Sidebar";
 import { SignInPrompt } from "@/components/SignInPrompt";
 import { TopBar } from "@/components/TopBar";
 
+const SITE_URL =
+  process.env.NEXT_PUBLIC_SITE_URL &&
+  /^https?:\/\//.test(process.env.NEXT_PUBLIC_SITE_URL)
+    ? process.env.NEXT_PUBLIC_SITE_URL
+    : "https://apexchess.6h78pgdc6v.workers.dev";
+
+const DESCRIPTION =
+  "A competitive online chess arena with Standard Chess, Mutate Chess, Shrink-Zone Chess and Mutant Royale. Live Elo, bots, puzzles and friend duels.";
+
+const SHARE_IMAGE = {
+  url: "/share/apexchess.png",
+  width: 1200,
+  height: 630,
+  alt: "ApexChess — Standard, Mutate, Shrink-Zone and Mutant Royale",
+};
+
 export const metadata: Metadata = {
-  title: "ApexChess — Standard, Mutate & Shrink-Zone Chess",
-  description:
-    "A competitive online chess arena with Standard Chess, Mutate Chess, Shrink-Zone Chess and Mutant Royale. Live Elo, bots, puzzles and friend duels.",
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: "ApexChess — Standard, Mutate & Shrink-Zone Chess",
+    template: "%s · ApexChess",
+  },
+  description: DESCRIPTION,
   applicationName: "ApexChess",
   manifest: "/manifest.webmanifest",
   icons: {
     icon: "/icon.svg",
     apple: "/icons/apple-touch-icon.png",
+  },
+  openGraph: {
+    type: "website",
+    siteName: "ApexChess",
+    title: "ApexChess — Four ways to play chess",
+    description: DESCRIPTION,
+    url: "/",
+    images: [SHARE_IMAGE],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "ApexChess — Four ways to play chess",
+    description: DESCRIPTION,
+    images: [SHARE_IMAGE.url],
   },
   appleWebApp: {
     capable: true,

@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <radialGradient id="glow" cx="0.82" cy="0.12" r="0.75">
+      <stop offset="0%" stop-color="#81b64c" stop-opacity="0.20"/>
+      <stop offset="55%" stop-color="#81b64c" stop-opacity="0.05"/>
+      <stop offset="100%" stop-color="#81b64c" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="pad" cx="0.5" cy="0.42" r="0.6">
+      <stop offset="0%" stop-color="#81b64c" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#81b64c" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="boardClip"><rect x="728" y="112" width="408" height="408" rx="16"/></clipPath>
+    <linearGradient id="fade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#1b1b19" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#1b1b19" stop-opacity="0.55"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="#1b1b19"/>
+  <rect width="1200" height="630" fill="url(#glow)"/>
+  <circle cx="932" cy="318" r="300" fill="url(#pad)"/>
+
+  <rect x="64" y="62" width="232" height="34" rx="17" fill="#81b64c" fill-opacity="0.12" stroke="#81b64c" stroke-opacity="0.45"/>
+  <text x="82" y="84" font-family="Grobold" font-size="12" letter-spacing="2.6" fill="#c9f29a">APEXCHESS ARENA</text>
+
+  <text x="64" y="206" font-family="Grobold" font-size="82" letter-spacing="1"><tspan fill="#eceae6">APEX</tspan><tspan fill="#81b64c">CHESS</tspan></text>
+  <text x="64" y="252" font-family="Grobold" font-size="19" letter-spacing="3.2" fill="#bcb5ac">FOUR WAYS TO PLAY. ONE ARENA.</text>
+
+  <rect x="64" y="318" width="278" height="56" rx="10" fill="#262421" stroke="#4b4844" stroke-width="1.5"/><circle cx="88" cy="346" r="5" fill="#81b64c"/><text x="106" y="352" font-family="Grobold" font-size="15" letter-spacing="1.2" fill="#eceae6">STANDARD</text><rect x="360" y="318" width="278" height="56" rx="10" fill="#262421" stroke="#4b4844" stroke-width="1.5"/><circle cx="384" cy="346" r="5" fill="#4b98c9"/><text x="402" y="352" font-family="Grobold" font-size="15" letter-spacing="1.2" fill="#eceae6">MUTATE</text><rect x="64" y="388" width="278" height="56" rx="10" fill="#262421" stroke="#4b4844" stroke-width="1.5"/><circle cx="88" cy="416" r="5" fill="#e6912c"/><text x="106" y="422" font-family="Grobold" font-size="15" letter-spacing="1.2" fill="#eceae6">SHRINK-ZONE</text><rect x="360" y="388" width="278" height="56" rx="10" fill="#262421" stroke="#4b4844" stroke-width="1.5"/><circle cx="384" cy="416" r="5" fill="#b47ce0"/><text x="402" y="422" font-family="Grobold" font-size="15" letter-spacing="1.2" fill="#eceae6">MUTANT ROYALE</text>
+
+  <rect x="64" y="500" width="96" height="4" rx="2" fill="#81b64c"/>
+  <text x="64" y="538" font-family="Grobold" font-size="13" letter-spacing="2.2" fill="#8f8a82">LIVE ELO / BOTS / PUZZLES / FRIEND DUELS</text>
+
+  <g transform="rotate(-4 932 316)">
+    <rect x="720" y="104" width="424" height="424" rx="22" fill="#81b64c" fill-opacity="0.08" stroke="#81b64c" stroke-opacity="0.18"/>
+    <g clip-path="url(#boardClip)">
+      <rect x="728" y="112" width="51" height="51" fill="#3c4a32"/><rect x="779" y="112" width="51" height="51" fill="#242d1e"/><rect x="830" y="112" width="51" height="51" fill="#3c4a32"/><rect x="881" y="112" width="51" height="51" fill="#242d1e"/><rect x="932" y="112" width="51" height="51" fill="#3c4a32"/><rect x="983" y="112" width="51" height="51" fill="#242d1e"/><rect x="1034" y="112" width="51" height="51" fill="#3c4a32"/><rect x="1085" y="112" width="51" height="51" fill="#242d1e"/><rect x="728" y="163" width="51" height="51" fill="#242d1e"/><rect x="779" y="163" width="51" height="51" fill="#3c4a32"/><rect x="830" y="163" width="51" height="51" fill="#242d1e"/><rect x="881" y="163" width="51" height="51" fill="#3c4a32"/><rect x="932" y="163" width="51" height="51" fill="#242d1e"/><rect x="983" y="163" width="51" height="51" fill="#3c4a32"/><rect x="1034" y="163" width="51" height="51" fill="#242d1e"/><rect x="1085" y="163" width="51" height="51" fill="#3c4a32"/><rect x="728" y="214" width="51" height="51" fill="#3c4a32"/><rect x="779" y="214" width="51" height="51" fill="#242d1e"/><rect x="830" y="214" width="51" height="51" fill="#3c4a32"/><rect x="881" y="214" width="51" height="51" fill="#242d1e"/><rect x="932" y="214" width="51" height="51" fill="#3c4a32"/><rect x="983" y="214" width="51" height="51" fill="#242d1e"/><rect x="1034" y="214" width="51" height="51" fill="#3c4a32"/><rect x="1085" y="214" width="51" height="51" fill="#242d1e"/><rect x="728" y="265" width="51" height="51" fill="#242d1e"/><rect x="779" y="265" width="51" height="51" fill="#3c4a32"/><rect x="830" y="265" width="51" height="51" fill="#242d1e"/><rect x="881" y="265" width="51" height="51" fill="#3c4a32"/><rect x="932" y="265" width="51" height="51" fill="#242d1e"/><rect x="983" y="265" width="51" height="51" fill="#3c4a32"/><rect x="1034" y="265" width="51" height="51" fill="#242d1e"/><rect x="1085" y="265" width="51" height="51" fill="#3c4a32"/><rect x="728" y="316" width="51" height="51" fill="#3c4a32"/><rect x="779" y="316" width="51" height="51" fill="#242d1e"/><rect x="830" y="316" width="51" height="51" fill="#3c4a32"/><rect x="881" y="316" width="51" height="51" fill="#242d1e"/><rect x="932" y="316" width="51" height="51" fill="#3c4a32"/><rect x="983" y="316" width="51" height="51" fill="#242d1e"/><rect x="1034" y="316" width="51" height="51" fill="#3c4a32"/><rect x="1085" y="316" width="51" height="51" fill="#242d1e"/><rect x="728" y="367" width="51" height="51" fill="#242d1e"/><rect x="779" y="367" width="51" height="51" fill="#3c4a32"/><rect x="830" y="367" width="51" height="51" fill="#242d1e"/><rect x="881" y="367" width="51" height="51" fill="#3c4a32"/><rect x="932" y="367" width="51" height="51" fill="#242d1e"/><rect x="983" y="367" width="51" height="51" fill="#3c4a32"/><rect x="1034" y="367" width="51" height="51" fill="#242d1e"/><rect x="1085" y="367" width="51" height="51" fill="#3c4a32"/><rect x="728" y="418" width="51" height="51" fill="#3c4a32"/><rect x="779" y="418" width="51" height="51" fill="#242d1e"/><rect x="830" y="418" width="51" height="51" fill="#3c4a32"/><rect x="881" y="418" width="51" height="51" fill="#242d1e"/><rect x="932" y="418" width="51" height="51" fill="#3c4a32"/><rect x="983" y="418" width="51" height="51" fill="#242d1e"/><rect x="1034" y="418" width="51" height="51" fill="#3c4a32"/><rect x="1085" y="418" width="51" height="51" fill="#242d1e"/><rect x="728" y="469" width="51" height="51" fill="#242d1e"/><rect x="779" y="469" width="51" height="51" fill="#3c4a32"/><rect x="830" y="469" width="51" height="51" fill="#242d1e"/><rect x="881" y="469" width="51" height="51" fill="#3c4a32"/><rect x="932" y="469" width="51" height="51" fill="#242d1e"/><rect x="983" y="469" width="51" height="51" fill="#3c4a32"/><rect x="1034" y="469" width="51" height="51" fill="#242d1e"/><rect x="1085" y="469" width="51" height="51" fill="#3c4a32"/>
+    </g>
+    <rect x="728" y="112" width="408" height="408" rx="16" fill="none" stroke="#81b64c" stroke-opacity="0.35" stroke-width="2"/>
+    <ellipse cx="932" cy="432" rx="92" ry="15" fill="#000000" opacity="0.30"/>
+    <circle cx="932" cy="258" r="34" fill="#eceae6" opacity="0.96"/>
+    <path d="M932 290 C912 300 904 328 900 352 C896 374 888 388 878 400 L986 400 C976 388 968 374 964 352 C960 328 952 300 932 290 Z" fill="#eceae6" opacity="0.96"/>
+    <rect x="858" y="397" width="148" height="24" rx="11" fill="#eceae6" opacity="0.96"/>
+    <rect x="870" y="402" width="124" height="5" rx="2.5" fill="#81b64c" opacity="0.55"/>
+    <circle cx="932" cy="258" r="34" fill="none" stroke="#81b64c" stroke-opacity="0.55" stroke-width="2"/>
+  </g>
+  <rect width="1200" height="630" fill="none" stroke="#4b4844" stroke-width="2"/>
+</svg>

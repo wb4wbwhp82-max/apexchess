@@ -7,6 +7,7 @@ import { Icon, IconName } from "./Icon";
 import { LogoMark } from "./LogoMark";
 import { Avatar } from "./Avatar";
 import { useSession } from "./Providers";
+import { isOwner } from "./OwnerBadge";
 import { todayKey } from "@/lib/client/api";
 
 const NAV: { href: string; label: string; icon: IconName }[] = [
@@ -107,6 +108,18 @@ export function Sidebar() {
             </Link>
           );
         })}
+        {profile && isOwner(profile) && (
+          <Link
+            href="/metrics"
+            className={`nav-item${pathname.startsWith("/metrics") ? " active" : ""}`}
+            data-nav="spark"
+          >
+            <i className="nav-icon" aria-hidden="true">
+              <Icon name="spark" size={20} />
+            </i>
+            <span>Site counts</span>
+          </Link>
+        )}
         <div className="nav-spacer" />
       </nav>
       <div className="sidebar-dock" ref={dockRef}>

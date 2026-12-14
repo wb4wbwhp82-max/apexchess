@@ -10,6 +10,7 @@ import {
   sessionCookie,
 } from "@/lib/server/auth";
 import { MODES, blankStats, withDb } from "@/lib/server/db";
+import { bumpMetric } from "@/lib/server/metrics";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -43,6 +44,8 @@ export async function POST(req: NextRequest) {
           if (guest.ratings[mode].games > 0) profile.ratings[mode] = { ...guest.ratings[mode] };
           profile.stats[mode] = { ...guest.stats[mode] };
         }
+        if (guest.ratingsByCategory) profile.ratingsByCategory = guest.ratingsByCategory;
+        if (guest.statsByCategory) profile.statsByCategory = guest.statsByCategory;
         profile.country = guest.country;
         db.profiles = db.profiles.filter((p) => p.id !== guest.id);
       }
@@ -53,6 +56,7 @@ export async function POST(req: NextRequest) {
     });
 
     if ("error" in result) return NextResponse.json({ error: result.error }, { status: 409 });
+    await bumpMetric("signup");
     return NextResponse.json(
       { profile: publicProfile(result.profile), kind: "user" },
       { headers: { "Set-Cookie": sessionCookie(result.token) } },

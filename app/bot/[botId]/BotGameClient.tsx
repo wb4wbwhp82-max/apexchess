@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { BotProfile, botById, modeInfo } from "@/lib/ai/bots";
+import { useEffect } from "react";
+import { BotProfile, botById, modeInfo, ratingCategoryFor } from "@/lib/ai/bots";
 import { GameScreen } from "@/components/GameScreen";
 import { useSession } from "@/components/Providers";
 import { useLocalBotGame } from "@/lib/client/useLocalBotGame";
+import { sendMetricOnce } from "@/lib/client/metrics";
 import { Mode } from "@/lib/engine/types";
 import { Icon } from "@/components/Icon";
 
@@ -21,6 +23,10 @@ export function BotGameClient({
 }) {
   const { profile } = useSession();
   const bot: BotProfile = botById(botId);
+  const category = ratingCategoryFor(tcId);
+  const playerRating = category
+    ? profile?.ratingsByCategory?.[mode]?.[category]?.rating ?? profile?.ratings[mode].rating ?? 500
+    : profile?.ratings[mode].rating ?? 500;
   const controller = useLocalBotGame({
     botId,
     mode,
@@ -28,9 +34,13 @@ export function BotGameClient({
     playerColor,
     playerName: profile?.name ?? "You",
     playerCountry: profile?.country ?? "US",
-    playerRating: profile?.ratings[mode].rating ?? 500,
+    playerRating,
     playerAvatar: profile?.avatar ?? null,
   });
+
+  useEffect(() => {
+    sendMetricOnce("game_start", `apex.metric.bot.${botId}.${mode}.${tcId}.${playerColor}`);
+  }, [botId, mode, playerColor, tcId]);
 
   return (
     <>

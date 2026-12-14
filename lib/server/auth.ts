@@ -154,6 +154,8 @@ export function publicProfile(p: Profile) {
     avatar: p.avatar ?? null,
     ratings: p.ratings,
     stats: p.stats,
+    ratingsByCategory: p.ratingsByCategory ?? null,
+    statsByCategory: p.statsByCategory ?? null,
     streak: p.streak ?? 0,
     bestStreak: p.bestStreak ?? 0,
   };

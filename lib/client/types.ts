@@ -1,4 +1,4 @@
-import { GameState, Mode } from "../engine/types";
+import { GameState, Mode, RatingCategory } from "../engine/types";
 
 export interface RatingInfo {
   rating: number;
@@ -11,6 +11,9 @@ export interface StatsInfo {
   draws: number;
 }
 
+export type CategoryRatingsInfo = Record<RatingCategory, RatingInfo>;
+export type CategoryStatsInfo = Record<RatingCategory, StatsInfo>;
+
 export interface PublicProfile {
   id: string;
   kind: "user" | "guest";
@@ -19,6 +22,9 @@ export interface PublicProfile {
   avatar: string | null;
   ratings: Record<Mode, RatingInfo>;
   stats: Record<Mode, StatsInfo>;
+  /** Bullet, blitz and rapid ratings. Null on profiles that have not played since the split. */
+  ratingsByCategory?: Record<Mode, CategoryRatingsInfo> | null;
+  statsByCategory?: Record<Mode, CategoryStatsInfo> | null;
   streak: number;
   bestStreak: number;
 }

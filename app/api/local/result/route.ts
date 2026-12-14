@@ -2,8 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { identityFromRequest } from "@/lib/server/auth";
 import { MODES, withDb } from "@/lib/server/db";
 import { GameState, Mode } from "@/lib/engine/types";
-import { timeControlById, botById } from "@/lib/ai/bots";
+import { timeControlById, botById, ratingCategoryFor } from "@/lib/ai/bots";
 import { settleProfile } from "@/lib/server/elo";
+import { categoryRating } from "@/lib/server/ratingCategories";
+import { bumpMetric } from "@/lib/server/metrics";
 import { isFreeResign, newGameId } from "@/lib/server/games";
 import { MutationChoice, verifyBotGame } from "@/lib/server/verifyBotGame";
 
@@ -34,6 +36,7 @@ export async function POST(req: NextRequest) {
   }
   const tc = timeControlById(body.tcId ?? "");
   if (!tc) return NextResponse.json({ error: "Unknown time control" }, { status: 400 });
+  const category = ratingCategoryFor(tc.id);
   const bot = botById(body.botId ?? "");
   const playerColor: "w" | "b" = body.playerColor === "b" ? "b" : "w";
   const botColor = playerColor === "w" ? "b" : "w";
@@ -71,7 +74,9 @@ export async function POST(req: NextRequest) {
           saved.source === "bot" &&
           (saved.players.w.id === profile.id || saved.players.b.id === profile.id);
         if (!mine) return { conflict: true as const };
-        const current = profile.ratings[body.mode!].rating;
+        const current = category
+          ? categoryRating(profile, body.mode!, category).rating
+          : profile.ratings[body.mode!].rating;
         return {
           gameId: saved.id,
           elo: saved.result?.elo?.[playerColor] ?? { before: current, after: current, delta: 0 },
@@ -80,12 +85,15 @@ export async function POST(req: NextRequest) {
         };
       }
     }
-    const before = profile.ratings[body.mode!].rating;
+    const before = category
+      ? categoryRating(profile, body.mode!, category).rating
+      : profile.ratings[body.mode!].rating;
     let elo = { before, after: before, delta: 0 };
     if (tc.initial > 0) {
       // A resignation before any capture keeps the rating for both sides.
       const settled = settleProfile(profile, body.mode!, bot.elo, score as 0 | 0.5 | 1, {
         free: isFreeResign(finalState),
+        category,
       });
       elo = settled.outcome;
     }
@@ -132,12 +140,13 @@ export async function POST(req: NextRequest) {
       },
       source: "bot",
     });
-    return { gameId, elo, rated, ratings: profile.ratings };
+    return { gameId, elo, rated, ratings: profile.ratings, fresh: true };
   });
 
   if (!outcome) return NextResponse.json({ error: "Profile not found" }, { status: 404 });
   if ("conflict" in outcome) {
     return NextResponse.json({ error: "That game id belongs to another game." }, { status: 409 });
   }
+  if ("fresh" in outcome) await bumpMetric("game_finish");
   return NextResponse.json(outcome);
 }

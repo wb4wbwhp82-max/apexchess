@@ -4,6 +4,7 @@ import { loadGame, touchGamePresence, withDb } from "@/lib/server/db";
 import { applyLegalMove, drawState, resignState, resolveMutation } from "@/lib/engine/engine";
 import { Move, PieceKind } from "@/lib/engine/types";
 import { applyTimeoutIfNeeded, createGame, finishGame, gameView, viewerColor } from "@/lib/server/games";
+import { bumpMetric } from "@/lib/server/metrics";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -88,7 +89,7 @@ export async function POST(req: NextRequest, ctx: Params) {
     }
 
     if (timedOut) {
-      return { error: "Game over", game: gameView(game, identity.key) };
+      return { error: "Game over", game: gameView(game, identity.key), ended: true };
     }
     if (game.status !== "active") {
       return { error: "Game over", game: gameView(game, identity.key) };
@@ -125,7 +126,7 @@ export async function POST(req: NextRequest, ctx: Params) {
           game.state.status.reason ?? (game.state.status.type === "checkmate" ? "checkmate" : "draw"),
         );
       }
-      return { game: gameView(game, identity.key), moved: true };
+      return { game: gameView(game, identity.key), moved: true, ended: game.state.status.over };
     }
 
     if (body.type === "mutation") {
@@ -137,22 +138,22 @@ export async function POST(req: NextRequest, ctx: Params) {
       if (game.state.status.over) {
         finishGame(db, game, game.state.status.winner, game.state.status.reason ?? "draw");
       }
-      return { game: gameView(game, identity.key) };
+      return { game: gameView(game, identity.key), ended: game.state.status.over };
     }
 
     if (body.type === "resign") {
       game.state = resignState(game.state, myColor);
       finishGame(db, game, myColor === "w" ? "b" : "w", "resign");
-      return { game: gameView(game, identity.key) };
+      return { game: gameView(game, identity.key), ended: true };
     }
 
     if (body.type === "drawOffer") {
       if (game.drawOffer && game.drawOffer !== myColor) {
         game.state = drawState(game.state, "agreement");
         finishGame(db, game, null, "agreement");
-      } else {
-        game.drawOffer = myColor;
+        return { game: gameView(game, identity.key), ended: true };
       }
+      game.drawOffer = myColor;
       return { game: gameView(game, identity.key) };
     }
 
@@ -162,7 +163,7 @@ export async function POST(req: NextRequest, ctx: Params) {
       }
       game.state = drawState(game.state, "agreement");
       finishGame(db, game, null, "agreement");
-      return { game: gameView(game, identity.key) };
+      return { game: gameView(game, identity.key), ended: true };
     }
 
     if (body.type === "drawDecline") {
@@ -173,6 +174,7 @@ export async function POST(req: NextRequest, ctx: Params) {
     return { error: "Unknown action", status: 400 } as const;
   });
 
+  if ("ended" in outcome && outcome.ended) await bumpMetric("game_finish");
   if ("error" in outcome) {
     const status = "status" in outcome ? outcome.status : 400;
     return NextResponse.json({ error: outcome.error }, { status });

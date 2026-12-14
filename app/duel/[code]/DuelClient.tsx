@@ -16,6 +16,9 @@ interface DuelInfo {
   mode?: Mode;
   tcId?: string;
   hostName?: string;
+  targetName?: string | null;
+  isHost?: boolean;
+  forYou?: boolean;
 }
 
 export function DuelClient({ code }: { code: string }) {
@@ -93,7 +96,9 @@ export function DuelClient({ code }: { code: string }) {
       <h1>Waiting for an opponent</h1>
       <p>
         {mode ? `${mode.name} · ${info?.tcId}` : "Friend duel"} · host {info?.hostName ?? "ApexChess player"}.
-        Send this link. The board opens as soon as someone joins.
+        {info?.targetName && !info.isHost
+          ? ` This is a direct challenge for ${info.targetName}.`
+          : " Send this link. The board opens as soon as someone joins."}
       </p>
       <div className="invite-link">
         <input className="input" readOnly value={link} onFocus={(e) => e.target.select()} />

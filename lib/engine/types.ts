@@ -3,6 +3,8 @@ export type PieceKind = "p" | "n" | "b" | "r" | "q" | "k";
 /** Movement atoms: Pawn, kNight, Bishop, Rook. Kings never absorb. */
 export type Atom = "P" | "N" | "B" | "R";
 export type Mode = "standard" | "mutate" | "shrink" | "royale";
+/** Rated clock groups. Unlimited games have no rating. */
+export type RatingCategory = "bullet" | "blitz" | "rapid";
 
 export interface Piece {
   id: string;

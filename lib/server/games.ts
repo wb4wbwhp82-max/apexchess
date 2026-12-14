@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
-import { GameState, Mode } from "../engine/types";
+import { GameState, Mode, RatingCategory } from "../engine/types";
 import { createState, timeoutState } from "../engine/engine";
-import { timeControlById } from "../ai/bots";
+import { ratingCategoryFor, timeControlById } from "../ai/bots";
 import {
   DB,
   GameDoc,
@@ -12,6 +12,7 @@ import {
   withDb,
 } from "./db";
 import { settleProfile } from "./elo";
+import { categoryRating } from "./ratingCategories";
 
 export function newGameId(): string {
   return `g_${randomBytes(7).toString("hex")}`;
@@ -30,13 +31,16 @@ export function playerFromProfile(
   color: "w" | "b",
   mode: Mode,
   kind: "user" | "guest",
+  category?: RatingCategory | null,
 ): GamePlayer {
   return {
     kind,
     id: profile.id,
     name: profile.name,
     country: profile.country,
-    rating: profile.ratings[mode].rating,
+    rating: category
+      ? categoryRating(profile, mode, category).rating
+      : profile.ratings[mode].rating,
     color,
     avatar: profile.avatar ?? null,
   };
@@ -146,6 +150,7 @@ export function finishGame(
   }
   // A resignation before any capture does not move Elo for either side.
   const freeResign = reason === "resign" && isFreeResign(game.state);
+  const category = ratingCategoryFor(game.tcId);
   const result: GameDoc["result"] = { winner, reason };
   if (game.rated) {
     result.elo = {};
@@ -155,7 +160,10 @@ export function finishGame(
       if (!profile) continue;
       const opp = game.players[color === "w" ? "b" : "w"];
       const score = winner === null ? 0.5 : winner === color ? 1 : 0;
-      const { outcome } = settleProfile(profile, game.mode, opp.rating, score, { free: freeResign });
+      const { outcome } = settleProfile(profile, game.mode, opp.rating, score, {
+        free: freeResign,
+        category,
+      });
       result.elo[color] = outcome;
       player.rating = outcome.after;
     }

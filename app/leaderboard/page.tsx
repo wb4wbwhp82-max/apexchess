@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Avatar } from "@/components/Avatar";
+import { ChallengePlayer } from "@/components/ChallengePlayer";
 import { Flag } from "@/components/Flag";
 import { Icon } from "@/components/Icon";
 import { ModeEmblem } from "@/components/ModeEmblem";
@@ -11,11 +12,18 @@ import { useSession } from "@/components/Providers";
 import { api } from "@/lib/client/api";
 import { LeaderboardRow } from "@/lib/client/types";
 import { MODE_INFO } from "@/lib/ai/bots";
-import { Mode } from "@/lib/engine/types";
+import { Mode, RatingCategory } from "@/lib/engine/types";
+
+const CATEGORIES: { id: RatingCategory; label: string }[] = [
+  { id: "bullet", label: "Bullet" },
+  { id: "blitz", label: "Blitz" },
+  { id: "rapid", label: "Rapid" },
+];
 
 export default function LeaderboardPage() {
   const { profile } = useSession();
   const [mode, setMode] = useState<Mode>("standard");
+  const [category, setCategory] = useState<RatingCategory>("blitz");
   const [rows, setRows] = useState<LeaderboardRow[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -30,7 +38,7 @@ export default function LeaderboardPage() {
       if (!force && Date.now() - last < 5000) return;
       last = Date.now();
       if (first) setLoading(true);
-      api<{ rows: LeaderboardRow[] }>(`/api/leaderboard?mode=${mode}`)
+      api<{ rows: LeaderboardRow[] }>(`/api/leaderboard?mode=${mode}&category=${category}`)
         .then((res) => {
           if (!stop) setRows(res.rows);
         })
@@ -57,7 +65,7 @@ export default function LeaderboardPage() {
       window.removeEventListener("focus", onVisible);
       window.removeEventListener("storage", onWin);
     };
-  }, [mode]);
+  }, [category, mode]);
 
   const info = MODE_INFO.find((m) => m.id === mode)!;
 
@@ -68,8 +76,8 @@ export default function LeaderboardPage() {
           <div className="eyebrow">Top players</div>
           <h1 className="page-title">Leaderboard</h1>
           <p className="page-sub">
-            Four ratings, one for each mode. Everyone starts at 500. The more games you play, the less each
-            result moves your rating.
+            Four modes, and bullet, blitz and rapid have a separate rating in each one. Everyone starts
+            at 500. The more games you play, the less each result moves your rating.
           </p>
         </div>
         <span className="chip chip-green">
@@ -77,7 +85,7 @@ export default function LeaderboardPage() {
         </span>
       </div>
 
-      <div className="panel mode-tabs" style={{ padding: 6, display: "inline-flex", gap: 2, marginBottom: 16 }}>
+      <div className="panel mode-tabs" style={{ padding: 6, display: "flex", flexWrap: "wrap", gap: 2, marginBottom: 16 }}>
         {MODE_INFO.map((m) => (
           <button
             key={m.id}
@@ -87,6 +95,19 @@ export default function LeaderboardPage() {
           >
             <ModeEmblem mode={m.id} size={20} flat />
             {m.short}
+          </button>
+        ))}
+      </div>
+
+      <div className="panel mode-tabs" style={{ padding: 6, display: "inline-flex", gap: 2, marginBottom: 16 }}>
+        {CATEGORIES.map((c) => (
+          <button
+            key={c.id}
+            className={`tc-tab${category === c.id ? " active" : ""}`}
+            style={{ borderBottom: 0, borderRadius: 5, padding: "7px 13px", marginBottom: 0 }}
+            onClick={() => setCategory(c.id)}
+          >
+            {c.label}
           </button>
         ))}
       </div>
@@ -118,7 +139,8 @@ export default function LeaderboardPage() {
                   <th>Player</th>
                   <th>Rating</th>
                   <th>Games</th>
-                  <th>W / D / L</th>
+                  <th className="lb-record">W / D / L</th>
+                  <th aria-label="Challenge" />
                 </tr>
               </thead>
               <tbody>
@@ -152,8 +174,16 @@ export default function LeaderboardPage() {
                     </td>
                     <td style={{ fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>{row.rating}</td>
                     <td className="muted">{row.games}</td>
-                    <td className="wl">
+                    <td className="wl lb-record">
                       {row.wins} / {row.draws} / {row.losses}
+                    </td>
+                    <td style={{ width: 40, paddingRight: 8 }}>
+                      {!isYou && row.kind === "user" && (
+                        <ChallengePlayer
+                          target={{ id: row.id, kind: "user", name: row.name }}
+                          compact
+                        />
+                      )}
                     </td>
                   </tr>
                   );
@@ -173,7 +203,8 @@ export default function LeaderboardPage() {
         )}
       </div>
       <p className="small muted" style={{ marginTop: 12 }}>
-        Members only. Ratings change only in rated games with a clock. A draw never lowers your rating.
+        Members only. Only games with a clock change a rating. A draw never lowers your rating. Pick
+        bullet, blitz or rapid to see that rating.
       </p>
     </>
   );

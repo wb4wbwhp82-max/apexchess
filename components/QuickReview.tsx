@@ -8,6 +8,17 @@ import { MoveList } from "./MoveList";
 import { useSettings } from "./Providers";
 import { GameController } from "@/lib/client/gameController";
 import { bestMoment, coachTalk, findKeyMoments } from "@/lib/client/coach";
+import { useReviewWorker } from "@/lib/client/useReviewWorker";
+import { Move } from "@/lib/engine/types";
+
+interface MistakeRow {
+  ply: number;
+  color: "w" | "b";
+  playedSan: string;
+  bestSan: string;
+  bestMove: Move;
+  loss: number;
+}
 
 export function QuickReview({ controller }: { controller: GameController }) {
   const { settings } = useSettings();
@@ -15,10 +26,26 @@ export function QuickReview({ controller }: { controller: GameController }) {
   const game = controller.game;
   const latest = game.state.moves.length;
   const [ply, setPly] = useState(latest);
+  const review = useReviewWorker();
+  const [checking, setChecking] = useState(false);
+  const [progress, setProgress] = useState("");
+  const [mistakes, setMistakes] = useState<MistakeRow[] | null>(null);
+  const [reviewError, setReviewError] = useState<string | null>(null);
+  const [reviewPly, setReviewPly] = useState<number | null>(null);
+  const [reviewBest, setReviewBest] = useState<{ from: number; to: number } | null>(null);
 
   useEffect(() => {
     setPly((p) => (p > latest ? latest : p));
   }, [latest]);
+
+  useEffect(() => {
+    setMistakes(null);
+    setReviewError(null);
+    setProgress("");
+    setChecking(false);
+    setReviewPly(null);
+    setReviewBest(null);
+  }, [game.id]);
 
   const moments = useMemo(() => findKeyMoments(frames), [frames]);
   const highlights = useMemo(() => moments.slice(-16).reverse(), [moments]);
@@ -63,8 +90,63 @@ export function QuickReview({ controller }: { controller: GameController }) {
     [moves],
   );
 
-  const next = () => setPly((p) => Math.min(latest, p + 1));
-  const prev = () => setPly((p) => Math.max(0, p - 1));
+  const goTo = (nextPly: number) => {
+    setPly(nextPly);
+    setReviewPly(null);
+    setReviewBest(null);
+  };
+  const next = () => goTo(Math.min(latest, ply + 1));
+  const prev = () => goTo(Math.max(0, ply - 1));
+
+  const checkMistakes = async () => {
+    if (checking) return;
+    setChecking(true);
+    setMistakes(null);
+    setReviewError(null);
+    setReviewPly(null);
+    setReviewBest(null);
+    setProgress("");
+
+    const picks = moments
+      .filter((m) => m.color === myColor && m.ply > 0 && m.ply < latest)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 4);
+    if (!picks.length) {
+      setMistakes([]);
+      setChecking(false);
+      return;
+    }
+
+    const rows: MistakeRow[] = [];
+    for (let i = 0; i < picks.length; i++) {
+      setProgress(`Checking move ${i + 1} of ${picks.length}…`);
+      const moment = picks[i];
+      const before = frames.find((f) => f.moves.length === moment.ply - 1);
+      const after = frames.find((f) => f.moves.length === moment.ply);
+      const played = after?.moves[after.moves.length - 1];
+      if (!before || !played) continue;
+      const result = await review(before, played.move, 350);
+      if (!result) {
+        setReviewError("The engine could not check this game. Try again.");
+        break;
+      }
+      rows.push({
+        ply: moment.ply,
+        color: myColor,
+        playedSan: result.playedSan || played.san,
+        bestSan: result.bestSan,
+        bestMove: result.bestMove,
+        loss: result.loss,
+      });
+    }
+
+    rows.sort((a, b) => b.loss - a.loss);
+    setMistakes(rows);
+    setProgress("");
+    setChecking(false);
+  };
+
+  const worstLoss = mistakes && mistakes.length ? mistakes[0].loss : 0;
 
   return (
     <div className="review-wrap">
@@ -73,7 +155,7 @@ export function QuickReview({ controller }: { controller: GameController }) {
         mood={outcome}
         line={talk.review}
         moment={pick}
-        onJump={pick ? () => setPly(pick.ply) : undefined}
+        onJump={pick ? () => goTo(pick.ply) : undefined}
       />
       <div className="row between wrap gap-8" style={{ marginBottom: 10 }}>
         <div>
@@ -106,9 +188,10 @@ export function QuickReview({ controller }: { controller: GameController }) {
                   }
                 : null
             }
+            hintMove={reviewPly !== null && ply === reviewPly ? reviewBest : null}
           />
           <div className="review-controls">
-            <button className="icon-btn" onClick={() => setPly(0)} aria-label="Start">
+            <button className="icon-btn" onClick={() => goTo(0)} aria-label="Start">
               <Icon name="first" size={15} />
             </button>
             <button className="icon-btn" onClick={prev} aria-label="Previous move">
@@ -120,7 +203,7 @@ export function QuickReview({ controller }: { controller: GameController }) {
             <button className="icon-btn" onClick={next} aria-label="Next move">
               <Icon name="chevronRight" size={15} />
             </button>
-            <button className="icon-btn" onClick={() => setPly(latest)} aria-label="End">
+            <button className="icon-btn" onClick={() => goTo(latest)} aria-label="End">
               <Icon name="last" size={15} />
             </button>
           </div>
@@ -149,7 +232,7 @@ export function QuickReview({ controller }: { controller: GameController }) {
                 <button
                   key={h.ply}
                   className={`review-item${h.ply === ply ? " active" : ""}`}
-                  onClick={() => setPly(h.ply)}
+                  onClick={() => goTo(h.ply)}
                 >
                   <span className="review-num">{h.ply}</span>
                   <span className="review-san">{h.san}</span>
@@ -165,10 +248,82 @@ export function QuickReview({ controller }: { controller: GameController }) {
             </div>
           </div>
 
+          <div className="review-engine">
+            <div className="row between wrap gap-8">
+              <div>
+                <span className="card-title" style={{ fontSize: 12 }}>
+                  Engine check
+                </span>
+                <p className="small muted" style={{ marginTop: 2 }}>
+                  Find the moves that cost you the most.
+                </p>
+              </div>
+              <button
+                className="btn btn-secondary btn-sm"
+                onClick={() => void checkMistakes()}
+                disabled={checking}
+              >
+                <Icon name="spark" size={14} />
+                {checking ? "Checking…" : "Check my mistakes"}
+              </button>
+            </div>
+
+            {checking && (
+              <div className="review-engine-note">{progress || "Starting the engine…"}</div>
+            )}
+            {reviewError && <div className="review-engine-note bad">{reviewError}</div>}
+            {mistakes && mistakes.length === 0 && !reviewError && (
+              <div className="review-engine-note good">
+                No key moments to check. That is a steady game.
+              </div>
+            )}
+            {mistakes && mistakes.length > 0 && (
+              <>
+                {worstLoss < 30 && (
+                  <div className="review-engine-note good">
+                    No big mistakes in these moments. Well played.
+                  </div>
+                )}
+                <div className="review-engine-list">
+                  {mistakes.map((row) => (
+                    <button
+                      key={row.ply}
+                      className={`review-engine-row${reviewPly === Math.max(0, row.ply - 1) ? " active" : ""}`}
+                      onClick={() => {
+                        const before = Math.max(0, row.ply - 1);
+                        setPly(before);
+                        setReviewPly(before);
+                        setReviewBest({ from: row.bestMove.from, to: row.bestMove.to });
+                      }}
+                      title={
+                        row.loss >= 30
+                          ? `About ${(row.loss / 100).toFixed(1)} pawns better with ${row.bestSan || "another move"}`
+                          : "A good move"
+                      }
+                    >
+                      <span className="review-engine-move">
+                        {Math.ceil(row.ply / 2)}
+                        {row.color === "w" ? "." : "…"}
+                      </span>
+                      <span className="review-engine-played">{row.playedSan}</span>
+                      <span className="review-engine-best">best {row.bestSan || "—"}</span>
+                      <span className={`review-engine-loss${row.loss >= 100 ? " bad" : ""}`}>
+                        {row.loss >= 15 ? `-${(row.loss / 100).toFixed(1)}` : "ok"}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+                <p className="small muted" style={{ marginTop: 8 }}>
+                  Tap a row to see the suggested move. Pawns are a rough guide.
+                </p>
+              </>
+            )}
+          </div>
+
           <MoveList
             moves={moves}
             currentPly={ply}
-            onSelect={setPly}
+            onSelect={goTo}
             controls={false}
             height={150}
             emptyText="No moves."

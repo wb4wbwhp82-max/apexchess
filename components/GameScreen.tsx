@@ -15,7 +15,7 @@ import { useSession, useSettings } from "./Providers";
 import { GameController } from "@/lib/client/gameController";
 import { applyLegalMove, generateLegalMoves, other } from "@/lib/engine/engine";
 import { Atom, Color, isShrinkMode } from "@/lib/engine/types";
-import { modeInfo, BotProfile } from "@/lib/ai/bots";
+import { modeInfo, BotProfile, ratingCategoryFor } from "@/lib/ai/bots";
 import { AtomBadge, PieceSvg, atomName } from "./Pieces";
 import { Flag } from "./Flag";
 import { EMOTES } from "@/lib/emotes";
@@ -102,12 +102,19 @@ export function GameScreen({ controller, bot }: { controller: GameController; bo
     // A local game reports its result after the board ends. Wait for that
     // answer, so a profile load with the old rating cannot win the race.
     if (game.source === "bot" && eloAfter == null) return;
-    if (eloAfter != null) applyRating(game.mode, eloAfter, eloBefore != null ? eloAfter - eloBefore : 0);
+    if (eloAfter != null) {
+      applyRating(
+        game.mode,
+        eloAfter,
+        eloBefore != null ? eloAfter - eloBefore : 0,
+        ratingCategoryFor(game.tcId),
+      );
+    }
     void refresh();
     // The profile write can land just after the game view. Check once more.
     const retry = window.setTimeout(() => void refresh(), 2500);
     return () => window.clearTimeout(retry);
-  }, [game.status, game.mode, eloAfter, eloBefore, applyRating, refresh]);
+  }, [game.status, game.mode, game.tcId, eloAfter, eloBefore, applyRating, refresh]);
 
   // A hint belongs to one position only.
   useEffect(() => {

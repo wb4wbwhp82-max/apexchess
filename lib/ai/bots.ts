@@ -1,4 +1,4 @@
-import { Mode } from "../engine/types";
+import { Mode, RatingCategory } from "../engine/types";
 
 export interface BotProfile {
   id: string;
@@ -139,6 +139,12 @@ export const TIME_CONTROLS: TimeControl[] = [
 
 export function timeControlById(id: string): TimeControl {
   return TIME_CONTROLS.find((t) => t.id === id) ?? TIME_CONTROLS[4];
+}
+
+/** The rating group for a clock. Unlimited games are not rated. */
+export function ratingCategoryFor(tcId: string): RatingCategory | null {
+  const category = timeControlById(tcId).category;
+  return category === "unlimited" ? null : category;
 }
 
 export const MODE_INFO: {
