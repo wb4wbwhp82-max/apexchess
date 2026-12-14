@@ -5292,6 +5292,17 @@ p {
   margin-bottom: 16px;
   overflow-x: auto;
   scrollbar-width: thin;
+  scrollbar-color: #514b43 transparent;
+}
+.learn-rail::-webkit-scrollbar {
+  height: 5px;
+}
+.learn-rail::-webkit-scrollbar-track {
+  background: transparent;
+}
+.learn-rail::-webkit-scrollbar-thumb {
+  background: #514b43;
+  border-radius: 999px;
 }
 .learn-step {
   flex: 0 0 auto;
