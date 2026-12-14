@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Board } from "@/components/Board";
 import { Icon } from "@/components/Icon";
 import { PieceSvg } from "@/components/Pieces";
@@ -22,6 +22,7 @@ export default function LearnPage() {
   const [message, setMessage] = useState<Message>(null);
   const [solved, setSolved] = useState(false);
   const [done, setDone] = useState<string[]>([]);
+  const railRef = useRef<HTMLDivElement>(null);
   const lesson = LESSONS[index];
 
   useEffect(() => {
@@ -44,6 +45,11 @@ export default function LearnPage() {
     setState(LESSONS[index].build());
     setMessage(null);
     setSolved(false);
+  }, [index]);
+
+  useEffect(() => {
+    const active = railRef.current?.querySelector<HTMLElement>(".learn-step.active");
+    active?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
   }, [index]);
 
   const markDone = useCallback((id: string) => {
@@ -126,7 +132,7 @@ export default function LearnPage() {
         <span style={{ width: `${percent}%` }} />
       </div>
 
-      <div className="learn-rail">
+      <div className="learn-rail" ref={railRef}>
         {LESSONS.map((item, i) => (
           <button
             key={item.id}

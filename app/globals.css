@@ -5286,10 +5286,12 @@ p {
 }
 .learn-rail {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 8px;
   padding-bottom: 8px;
   margin-bottom: 16px;
+  overflow-x: auto;
+  scrollbar-width: thin;
 }
 .learn-step {
   flex: 0 0 auto;
