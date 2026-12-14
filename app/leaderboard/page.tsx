@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Avatar } from "@/components/Avatar";
 import { ChallengePlayer } from "@/components/ChallengePlayer";
+import { CountUp } from "@/components/CountUp";
 import { Flag } from "@/components/Flag";
 import { Icon } from "@/components/Icon";
 import { ModeEmblem } from "@/components/ModeEmblem";
@@ -172,7 +173,9 @@ export default function LeaderboardPage() {
                         )}
                       </Link>
                     </td>
-                    <td style={{ fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>{row.rating}</td>
+                    <td style={{ fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>
+                      <CountUp value={row.rating} />
+                    </td>
                     <td className="muted">{row.games}</td>
                     <td className="wl lb-record">
                       {row.wins} / {row.draws} / {row.losses}

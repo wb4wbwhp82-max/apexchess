@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Modal } from "./Modal";
 import { CoachCard } from "./CoachCard";
 import { Board } from "./Board";
@@ -84,6 +84,7 @@ export function PostGameModal({
   const replayId = controller.replayId ?? (online ? game.id : null);
   const rematchWaiting = online && game.rematchOffer === game.you;
   const opponentWantsRematch = online && game.rematchOffer === opponentColor;
+  const confettiColors = ["#81b64c", "#e6b450", "#eae9d2", "#95cc5c", "#c8a165"];
 
   useEffect(() => {
     if (open) setTab("summary");
@@ -121,7 +122,33 @@ export function PostGameModal({
   };
 
   return (
-    <Modal open={open} onClose={onClose} wide dismissable>
+    <>
+      {open && outcome === "win" && (
+        <div className="confetti win-confetti" aria-hidden="true">
+          {Array.from({ length: 48 }).map((_, i) => {
+            const thin = i % 3 === 0;
+            return (
+              <i
+                key={i}
+                style={
+                  {
+                    "--left": `${(i * 37) % 100}%`,
+                    "--delay": `${((i * 5) % 21) / 10}s`,
+                    "--dur": `${2 + ((i * 3) % 9) / 5}s`,
+                    "--drift": `${((i * 19) % 120) - 60}px`,
+                    "--spin": `${360 + ((i * 47) % 540)}deg`,
+                    "--col": confettiColors[i % confettiColors.length],
+                    width: thin ? 6 : 9,
+                    height: thin ? 15 : 10,
+                    borderRadius: thin ? 2 : 1,
+                  } as CSSProperties
+                }
+              />
+            );
+          })}
+        </div>
+      )}
+      <Modal open={open} onClose={onClose} wide dismissable>
       <div className={`result-hero ${outcome}`} style={{ borderTopLeftRadius: 8, borderTopRightRadius: 8 }}>
         <span className={`result-badge ${outcome}`}>
           <Icon name={heroIcon} size={22} />
@@ -271,6 +298,7 @@ export function PostGameModal({
           </div>
         </div>
       )}
-    </Modal>
+      </Modal>
+    </>
   );
 }

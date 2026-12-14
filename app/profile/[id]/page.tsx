@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Avatar } from "@/components/Avatar";
 import { ChallengePlayer } from "@/components/ChallengePlayer";
+import { CountUp } from "@/components/CountUp";
 import { Flag } from "@/components/Flag";
 import { Icon } from "@/components/Icon";
 import { ModeEmblem } from "@/components/ModeEmblem";
@@ -244,19 +245,19 @@ export default function ProfilePage() {
 
       <div className={`card card-pad ${styles.statBar}`}>
         <div className={styles.stat}>
-          <b>{profile.streak}</b>
+          <b><CountUp value={profile.streak} /></b>
           <span>win streak</span>
         </div>
         <div className={styles.stat}>
-          <b>{profile.bestStreak}</b>
+          <b><CountUp value={profile.bestStreak} /></b>
           <span>best streak</span>
         </div>
         <div className={styles.stat}>
-          <b>{totalGames}</b>
+          <b><CountUp value={totalGames} /></b>
           <span>rated games</span>
         </div>
         <div className={styles.stat}>
-          <b>{totalWins}</b>
+          <b><CountUp value={totalWins} /></b>
           <span>total wins</span>
         </div>
       </div>
@@ -299,7 +300,9 @@ export default function ProfilePage() {
               <span className={styles.modeTop}>
                 <ModeEmblem mode={mode.id} size={28} flat />
                 <span className={styles.modeName}>{mode.short}</span>
-                <b className={styles.modeRating}>{rating.rating}</b>
+                <b className={styles.modeRating}>
+                  <CountUp value={rating.rating} />
+                </b>
               </span>
               <span className={styles.modeMeta}>
                 <span>{graphCategory} · {rating.games} games</span>

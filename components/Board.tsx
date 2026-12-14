@@ -85,6 +85,7 @@ export function Board({
   const [fx, setFx] = useState<{ sq: number; atoms: Atom[]; key: number } | null>(null);
   const [impact, setImpact] = useState<{ sq: number; kind: "capture" | "promo"; key: number } | null>(null);
   const [collapseKey, setCollapseKey] = useState(0);
+  const [landing, setLanding] = useState<number | null>(null);
   const [arrows, setArrows] = useState<{ from: number; to: number }[]>([]);
   const [annDrag, setAnnDrag] = useState<{ from: number; to: number } | null>(null);
   const arrowStart = useRef<{ from: number } | null>(null);
@@ -133,14 +134,17 @@ export function Board({
       setFx({ sq: rec.move.to, atoms: rec.absorbed, key });
     }
     if (rec.collapsed) setCollapseKey(key);
+    setLanding(rec.move.to);
     const t = window.setTimeout(() => {
       setImpact(null);
       setFx(null);
     }, 900);
     const c = window.setTimeout(() => setCollapseKey(0), 1500);
+    const l = window.setTimeout(() => setLanding(null), 420);
     return () => {
       window.clearTimeout(t);
       window.clearTimeout(c);
+      window.clearTimeout(l);
     };
   }, [state, lastMoveCount]);
 
@@ -452,7 +456,7 @@ export function Board({
   return (
     <div className="board-wrap">
       <div
-        className={`board theme-${theme}`}
+        className={`board theme-${theme}${checkedKing >= 0 ? " in-check" : ""}`}
         ref={boardRef}
         style={{ gridTemplateColumns: `repeat(${size}, 1fr)` }}
         onPointerDown={startArrow}
@@ -487,6 +491,7 @@ export function Board({
                   mutCount ? "mutated" : "",
                   mutCount === 2 ? "mut-2" : "",
                   animations ? "" : "no-anim",
+                  landing === sq ? "landed" : "",
                   isDragging ? "dragging" : "",
                 ]
                   .filter(Boolean)

@@ -52,8 +52,31 @@ export function Clock({
   }, [running, initial, serverOffset, ms, lastAt]);
 
   const showTenths = display < 10000 && initial > 0;
+  const fraction = initial > 0 ? Math.max(0, Math.min(1, display / initial)) : 1;
+  const ringRed = initial > 0 && display < 30000;
   return (
     <div className={`clock${active ? " active" : ""}${display < 10000 && initial > 0 ? " low" : ""}`}>
+      {initial > 0 && (
+        <svg
+          className={`clock-ring${ringRed ? " red" : ""}`}
+          viewBox="0 0 100 46"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <rect className="track" x="1" y="1" width="98" height="44" rx="5" pathLength={100} />
+          <rect
+            className="fill"
+            x="1"
+            y="1"
+            width="98"
+            height="44"
+            rx="5"
+            pathLength={100}
+            strokeDasharray={`${fraction * 100} 100`}
+            vectorEffect="non-scaling-stroke"
+          />
+        </svg>
+      )}
       {formatClock(display, initial, showTenths)}
     </div>
   );
