@@ -7,6 +7,7 @@ import { Icon } from "@/components/Icon";
 import { ModeEmblem } from "@/components/ModeEmblem";
 import { Modal } from "@/components/Modal";
 import { Avatar } from "@/components/Avatar";
+import { CountUp } from "@/components/CountUp";
 import { Flag } from "@/components/Flag";
 import { questsDone, useQuests } from "@/lib/client/quests";
 import { useSession, useToast } from "@/components/Providers";
@@ -24,40 +25,6 @@ function plainTime(t: { initial: number; increment: number }): string {
   return t.increment > 0 ? `${minutes} min + ${t.increment} sec` : `${minutes} min, no bonus`;
 }
 
-// Count from the last shown Elo to the new one. A clock change updates the number smoothly.
-function CountUp({ value, duration = 220 }: { value: number; duration?: number }) {
-  const [shown, setShown] = useState(value);
-  const shownRef = useRef(value);
-
-  useEffect(() => {
-    shownRef.current = shown;
-  }, [shown]);
-
-  useEffect(() => {
-    const from = shownRef.current;
-    if (from === value) return;
-    if (
-      typeof window === "undefined" ||
-      !window.matchMedia ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
-      setShown(value);
-      return;
-    }
-    let frame = 0;
-    const start = performance.now();
-    const step = (now: number) => {
-      const p = Math.min(1, (now - start) / duration);
-      const eased = 1 - Math.pow(1 - p, 3);
-      setShown(Math.round(from + (value - from) * eased));
-      if (p < 1) frame = requestAnimationFrame(step);
-    };
-    frame = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(frame);
-  }, [value, duration]);
-
-  return <>{shown}</>;
-}
 
 const MODE_FEATURES: Record<Mode, string[]> = {
   standard: ["Classic rules"],
@@ -397,7 +364,7 @@ export default function PlayPage() {
           </div>
           <div className="hero-stats">
             <div className="hero-stat">
-              <b>{loading ? "…" : <CountUp value={rating} />}</b>
+              <b>{loading ? "…" : <CountUp value={rating} duration={220} skipMount />}</b>
               <span>{ratingLabel} Elo</span>
               <div className="hero-clock" role="group" aria-label="Choose the rating clock">
                 {CATEGORIES.filter((c) => c.id !== "unlimited").map((c) => (
@@ -451,7 +418,7 @@ export default function PlayPage() {
         onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
       >
         <span className="hrd-cat">{category === "unlimited" ? "Overall" : category}</span>
-        <b>{loading ? "…" : <CountUp value={rating} />}</b>
+        <b>{loading ? "…" : <CountUp value={rating} duration={220} skipMount />}</b>
         <span className="hrd-unit">Elo</span>
       </button>
 
