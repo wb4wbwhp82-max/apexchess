@@ -5,8 +5,8 @@ const CARDS: { href: string; title: string; desc: string; meta: string; icon: Ic
   {
     href: "/learn",
     title: "Learn chess",
-    desc: "A short course from the first move to checkmate. Sixteen lessons with practice.",
-    meta: "16 lessons",
+    desc: "A short course from the first move to checkmate. Fifty-six lessons with practice.",
+    meta: "56 lessons",
     icon: "book",
   },
   {

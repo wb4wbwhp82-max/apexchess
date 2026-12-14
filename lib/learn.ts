@@ -1,5 +1,6 @@
 import { createState, stateFromFENish } from "./engine/engine";
 import { Color, GameState, PieceKind } from "./engine/types";
+import { MORE_LESSONS } from "./learn-more";
 
 export interface LearnPiece {
   sq: string;
@@ -11,6 +12,8 @@ export interface LearnTask {
   prompt: string;
   from?: string;
   to?: string;
+  /** The promotion piece the player must choose. */
+  promo?: PieceKind;
   /** The task is complete when the move gives checkmate. */
   mate?: boolean;
   success: string;
@@ -47,7 +50,7 @@ const KINGS: LearnPiece[] = [
   { sq: "e8", color: "b", kind: "k" },
 ];
 
-export const LESSONS: LearnLesson[] = [
+const CORE_LESSONS: LearnLesson[] = [
   {
     id: "board",
     title: "The board and the goal",
@@ -378,4 +381,11 @@ export const LESSONS: LearnLesson[] = [
       label: "Play your first game",
     },
   },
+];
+
+// The new lessons go between the basics and the final game. The play lesson stays last.
+export const LESSONS: LearnLesson[] = [
+  ...CORE_LESSONS.filter((lesson) => lesson.id !== "play"),
+  ...MORE_LESSONS,
+  ...CORE_LESSONS.filter((lesson) => lesson.id === "play"),
 ];

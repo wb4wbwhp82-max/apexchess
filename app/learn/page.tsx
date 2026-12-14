@@ -77,7 +77,8 @@ export default function LearnPage() {
       !!task.from &&
       !!task.to &&
       squareName(move.from, state.size) === task.from &&
-      squareName(move.to, state.size) === task.to;
+      squareName(move.to, state.size) === task.to &&
+      (!task.promo || applied.record.move.promo === task.promo);
 
     if (!mate && !target) {
       setMessage({ tone: "bad", text: task.fail });
@@ -218,6 +219,7 @@ export default function LearnPage() {
                   <ol className="learn-howto">
                     <li>Tap or click your piece.</li>
                     <li>Tap or click the square with the dot or ring.</li>
+                    {lesson.task.promo && <li>Choose the queen when the board asks.</li>}
                   </ol>
                 )}
                 {message && <p className="learn-task-msg">{message.text}</p>}
