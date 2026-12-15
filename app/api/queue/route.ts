@@ -14,7 +14,7 @@ import {
 import { Mode } from "@/lib/engine/types";
 import { createGame } from "@/lib/server/games";
 import { timeControlById } from "@/lib/ai/bots";
-import { DB, GameDoc, QueueEntry } from "@/lib/server/db";
+import { DB, GameDoc, QueueEntry, playerKey } from "@/lib/server/db";
 import { categoryRating } from "@/lib/server/ratingCategories";
 import { bumpMetric } from "@/lib/server/metrics";
 
@@ -118,6 +118,18 @@ export async function POST(req: NextRequest) {
     const existing = status(db, key);
     if (existing.status === "matched") return existing;
     db.queue = db.queue.filter((q) => q.key !== key);
+    // One live game at a time: an open game in another tab must be finished
+    // before this player can search for a new opponent.
+    const liveGame = db.games.some(
+      (g) =>
+        g.status === "active" &&
+        g.source !== "bot" &&
+        (playerKey(g.players.w.kind, g.players.w.id) === key ||
+          playerKey(g.players.b.kind, g.players.b.id) === key),
+    );
+    if (liveGame) {
+      return { error: "Finish your open game first.", code: 409 } as const;
+    }
     const category = tc.category === "unlimited" ? null : tc.category;
     const now = Date.now();
     const entry: QueueEntry = {
@@ -146,6 +158,9 @@ export async function POST(req: NextRequest) {
     db.queue.push(entry);
     return waitingView(entry);
   });
+  if ("error" in result) {
+    return NextResponse.json({ error: result.error }, { status: result.code });
+  }
   if ("newGame" in result) await bumpMetric("game_start");
   return NextResponse.json(result);
 }

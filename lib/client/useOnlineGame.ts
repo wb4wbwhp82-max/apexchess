@@ -68,6 +68,7 @@ export function useOnlineGame(gameId: string): {
 
   // Tell the server we are still here. An open tab keeps the player online,
   // even in the background. A friend game ends after 15 minutes of silence.
+  // The server keeps a ping fresh for 60s, so a ping every 25s is enough.
   useEffect(() => {
     if (!game?.you || game.status !== "active") return;
     let stopped = false;
@@ -79,7 +80,7 @@ export function useOnlineGame(gameId: string): {
       }).catch(() => undefined);
     };
     ping();
-    const id = window.setInterval(ping, 10_000);
+    const id = window.setInterval(ping, 25_000);
     const onVisible = () => {
       if (document.visibilityState === "visible") ping();
     };

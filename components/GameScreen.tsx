@@ -21,9 +21,9 @@ import { Flag } from "./Flag";
 import { EMOTES } from "@/lib/emotes";
 
 // Friend challenges end after 15 min idle (DUEL_IDLE_MS in lib/server/games.ts).
-// Queue games never end for idleness. The client pings every 10s.
+// Queue games never end for idleness. The client pings every 25s.
 const DUEL_IDLE_MS = 15 * 60_000;
-const DISCONNECT_WARN_MS = 25_000;
+const DISCONNECT_WARN_MS = 45_000;
 
 export function GameScreen({ controller, bot }: { controller: GameController; bot?: BotProfile }) {
   const game = controller.game;
@@ -233,15 +233,18 @@ export function GameScreen({ controller, bot }: { controller: GameController; bo
   const oppCaptured = capturedBy(oppColor, game.state.moves);
   const botColor: Color | null = game.players.w.kind === "bot" ? "w" : game.players.b.kind === "bot" ? "b" : null;
 
-  // Show the warning once the opponent misses a ping or two.
-  const oppPresence = you && game.presence ? game.presence[oppColor] ?? 0 : 0;
+  // Show the warning after the opponent misses a ping. In a friend game, a
+  // side that never opened the board is idle from the moment the game began.
+  const duelIdle = game.source === "duel";
+  const oppPing = you && game.presence ? game.presence[oppColor] ?? 0 : 0;
+  const oppJoined = oppPing > 0;
+  const oppPresence = oppPing || (you && duelIdle ? game.createdAt : 0);
   const oppAwayMs = oppPresence ? Date.now() + offset - oppPresence : 0;
   const oppGone =
     game.status === "active" &&
     !!you &&
     game.source !== "bot" &&
     oppAwayMs > DISCONNECT_WARN_MS;
-  const duelIdle = game.source === "duel";
   const idleLeftMs = Math.max(0, DUEL_IDLE_MS - oppAwayMs);
   const idleLeft = `${Math.floor(idleLeftMs / 60000)}:${String(Math.floor((idleLeftMs % 60000) / 1000)).padStart(2, "0")}`;
 
@@ -388,13 +391,17 @@ export function GameScreen({ controller, bot }: { controller: GameController; bo
           {oppGone && (
             <div className="disconnect-note" role="status" aria-live="polite">
               <i className="disconnect-dot" />
-              <b>Opponent disconnected</b>
+              <b>{duelIdle && !oppJoined ? "Opponent has not joined" : "Opponent disconnected"}</b>
               <span>
                 {!duelIdle
                   ? "Waiting for them to return"
-                  : idleLeftMs > 0
-                    ? `${idleLeft} to reconnect`
-                    : "Disconnecting…"}
+                  : !oppJoined
+                    ? idleLeftMs > 0
+                      ? `${idleLeft} left to join`
+                      : "Game ending…"
+                    : idleLeftMs > 0
+                      ? `${idleLeft} to reconnect`
+                      : "Disconnecting…"}
               </span>
             </div>
           )}

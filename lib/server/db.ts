@@ -371,7 +371,7 @@ export async function loadGame(id: string): Promise<GameDoc | null> {
   return db.games.find((g) => g.id === id) ?? null;
 }
 
-/** Lightweight presence touch for the 12s live-game ping. */
+/** Lightweight presence touch for the 25s live-game ping. */
 export async function touchGamePresence(id: string, color: "w" | "b"): Promise<void> {
   const d1 = getD1();
   if (d1) {

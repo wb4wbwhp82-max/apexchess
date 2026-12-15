@@ -86,8 +86,10 @@ export function clockView(game: GameDoc, now: number): { w: number; b: number } 
 
 /**
  * A friend challenge ends for the idle side after 15 minutes with no ping,
- * while the other side is still here. Queue games never end for idleness:
- * a timed game ends on the clock, and an unlimited game waits for a result.
+ * while the other side is still here. A side that never opened the game is
+ * idle from the moment the game was created. Queue games never end for
+ * idleness: a timed game ends on the clock, and an unlimited game waits for
+ * a result.
  */
 export const DUEL_IDLE_MS = 15 * 60_000;
 export const PRESENCE_FRESH_MS = 60_000;
@@ -95,10 +97,12 @@ export const PRESENCE_FRESH_MS = 60_000;
 export function disconnectedColor(game: GameDoc, now = Date.now()): "w" | "b" | null {
   if (game.status !== "active" || game.source !== "duel" || !game.presence) return null;
   for (const color of ["w", "b"] as const) {
-    const mine = game.presence[color];
     const theirs = game.presence[color === "w" ? "b" : "w"];
-    // A side that never pinged is not a dropped player. Wait for both.
-    if (!mine || !theirs) continue;
+    // The other side must be here now. A side with no ping yet counts as
+    // idle since the game was created, so a friend who never opens the link
+    // loses after 15 minutes.
+    if (!theirs) continue;
+    const mine = game.presence[color] ?? game.createdAt;
     if (now - mine > DUEL_IDLE_MS && now - theirs < PRESENCE_FRESH_MS) return color;
   }
   return null;

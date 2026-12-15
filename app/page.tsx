@@ -13,7 +13,7 @@ import { questsDone, useQuests } from "@/lib/client/quests";
 import { useSession, useToast } from "@/components/Providers";
 import { BOTS, MODE_INFO, TIME_CONTROLS, modeInfo, timeControlById } from "@/lib/ai/bots";
 import { Mode } from "@/lib/engine/types";
-import { api } from "@/lib/client/api";
+import { api, getGuestId } from "@/lib/client/api";
 import { copyText } from "@/lib/client/clipboard";
 import { LeaderboardRow } from "@/lib/client/types";
 import { dailyPuzzle, puzzleNumberForToday } from "@/lib/puzzles";
@@ -89,6 +89,10 @@ export default function PlayPage() {
   const [queue, setQueue] = useState<QueueState | null>(null);
   const [queueError, setQueueError] = useState<string | null>(null);
   const [botOfferHidden, setBotOfferHidden] = useState(false);
+  // Track the queue seat outside React, so a page hide or unmount can drop it.
+  const queueRef = useRef(false);
+  const queueMatchedRef = useRef(false);
+  queueRef.current = queue !== null;
   const [now, setNow] = useState(Date.now());
   const [challengeOpen, setChallengeOpen] = useState(false);
   const [leaders, setLeaders] = useState<LeaderboardRow[]>([]);
@@ -234,6 +238,7 @@ export default function PlayPage() {
         );
         if (res.status === "matched" && res.gameId) {
           window.clearInterval(id);
+          queueMatchedRef.current = true;
           router.push(`/game/${res.gameId}`);
           return;
         }
@@ -258,9 +263,34 @@ export default function PlayPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [queue !== null, mode, tcId, router]);
 
+  const leaveQueue = useCallback(() => {
+    if (!queueRef.current || queueMatchedRef.current) return;
+    queueRef.current = false;
+    // keepalive lets the cancel finish after the page goes away.
+    void fetch("/api/queue", {
+      method: "DELETE",
+      keepalive: true,
+      headers: { "x-apex-guest": getGuestId() },
+      credentials: "same-origin",
+    }).catch(() => undefined);
+  }, []);
+
+  // Leaving the Play page or closing the tab gives up the queue seat at once,
+  // so nobody is paired into a game this player will never open.
+  useEffect(() => {
+    if (!queue) return;
+    window.addEventListener("pagehide", leaveQueue);
+    return () => {
+      window.removeEventListener("pagehide", leaveQueue);
+      leaveQueue();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queue !== null, leaveQueue]);
+
   const startQueueFor = useCallback(
     async (nextMode: Mode, nextTcId: string) => {
       if (!profile) return;
+      queueMatchedRef.current = false;
       setQueueError(null);
       setBotOfferHidden(false);
       setQueue({ status: "waiting", since: Date.now(), waitMs: 0 });
@@ -270,6 +300,7 @@ export default function PlayPage() {
           { method: "POST", body: JSON.stringify({ mode: nextMode, tcId: nextTcId }) },
         );
         if (res.status === "matched" && res.gameId) {
+          queueMatchedRef.current = true;
           router.push(`/game/${res.gameId}`);
           return;
         }
