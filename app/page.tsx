@@ -88,6 +88,7 @@ export default function PlayPage() {
   const [tcId, setTcId] = useState("5+0");
   const [queue, setQueue] = useState<QueueState | null>(null);
   const [queueError, setQueueError] = useState<string | null>(null);
+  const [botOfferHidden, setBotOfferHidden] = useState(false);
   const [now, setNow] = useState(Date.now());
   const [challengeOpen, setChallengeOpen] = useState(false);
   const [leaders, setLeaders] = useState<LeaderboardRow[]>([]);
@@ -260,11 +261,8 @@ export default function PlayPage() {
   const startQueueFor = useCallback(
     async (nextMode: Mode, nextTcId: string) => {
       if (!profile) return;
-      if (timeControlById(nextTcId).category === "unlimited") {
-        router.push(`/bots?mode=${nextMode}`);
-        return;
-      }
       setQueueError(null);
+      setBotOfferHidden(false);
       setQueue({ status: "waiting", since: Date.now(), waitMs: 0 });
       try {
         const res = await api<{ status: string; gameId?: string; since?: number; waitMs?: number }>(
@@ -289,6 +287,7 @@ export default function PlayPage() {
   const cancelQueue = useCallback(async () => {
     setQueue(null);
     setQueueError(null);
+    setBotOfferHidden(false);
     await api("/api/queue", { method: "DELETE" }).catch(() => undefined);
   }, []);
 
@@ -313,7 +312,7 @@ export default function PlayPage() {
     ) ?? [];
 
   const elapsed = queue ? Math.max(0, now - queue.since) : 0;
-  const showBotOffer = elapsed >= 10000;
+  const showBotOffer = elapsed >= 10000 && !botOfferHidden;
 
   // Show the small rating chip on a phone after the hero scrolls out of view.
   useEffect(() => {
@@ -353,7 +352,7 @@ export default function PlayPage() {
           </p>
           <div className="hero-actions">
             <button className="btn btn-primary btn-lg" onClick={startQueue} disabled={!profile || loading}>
-              <Icon name="play" size={16} filled /> Quick match
+              <Icon name="play" size={16} filled /> Find game
             </button>
             <Link className="btn btn-secondary btn-lg" href="/bots">
               <Icon name="bot" size={17} /> Play a bot
@@ -524,7 +523,7 @@ export default function PlayPage() {
                 disabled={!profile || loading}
               >
                 <Icon name="play" size={17} filled />
-                {tc.category === "unlimited" ? "Play a bot" : "Find an opponent"}
+                Find game
               </button>
               <button className="btn btn-secondary btn-lg" onClick={() => setChallengeOpen(true)}>
                 <Icon name="share" size={16} />
@@ -533,8 +532,8 @@ export default function PlayPage() {
             </div>
             <p className="small muted" style={{ marginTop: 10 }}>
               {tc.category === "unlimited"
-                ? "Unlimited games are unrated. Use a bot match or a friend link."
-                : "Live opponents are matched by mode. We try the same time control first, then the player who waited longest. If nobody appears in 10 seconds, you can play a bot at your level."}
+                ? "Find game puts you in the human vs human queue. Unlimited games are unrated. If nobody joins in 10 seconds, you can play a bot or keep waiting."
+                : "Find game puts you in the human vs human queue for this mode. We try the same time control first, then the player who waited longest. If nobody joins in 10 seconds, you can play a bot at your level or keep waiting."}
             </p>
           </div>
         </div>
@@ -714,7 +713,7 @@ export default function PlayPage() {
       <Modal
         open={!!queue}
         onClose={() => undefined}
-        title="Finding an opponent"
+        title="Finding a game"
         dismissable={false}
       >
         <div className="queue-modal">
@@ -728,8 +727,9 @@ export default function PlayPage() {
             <ModeEmblem mode={mode} size={26} flat /> {info.name} · {plainTime(tc)}
           </div>
           <div className="queue-sub">
-            Searching for any live opponent in this mode. We pair you with the first player who
-            joins. The clock can differ from yours. You can cancel at any time.
+            You are in the human vs human queue for this mode. We pair you with the first player
+            who joins. The clock can differ from yours. You stay in the queue until a human joins
+            or you cancel.
           </div>
           <div className="row gap-8" style={{ justifyContent: "center" }}>
             <span className="chip chip-green">
@@ -739,16 +739,16 @@ export default function PlayPage() {
           </div>
           {showBotOffer && (
             <div className="queue-bot">
-              <h4>No human opponent found yet</h4>
+              <h4>No human opponent yet</h4>
               <p>
-                Play vs. <b>{botFallback.name}</b> ({botFallback.elo} Elo) now? The game still counts for
-                your {info.short} rating.
+                Play vs. <b>{botFallback.name}</b> ({botFallback.elo} Elo) now? The game still counts
+                for your {info.short} rating. Or keep waiting for a human.
               </p>
               <div className="row gap-8">
                 <button className="btn btn-primary btn-sm" onClick={playBotFallback}>
                   Play vs. {botFallback.name}
                 </button>
-                <button className="btn btn-secondary btn-sm" onClick={() => setNow(Date.now())}>
+                <button className="btn btn-secondary btn-sm" onClick={() => setBotOfferHidden(true)}>
                   Keep waiting
                 </button>
               </div>

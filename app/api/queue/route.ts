@@ -1,6 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { identityFromRequest } from "@/lib/server/auth";
-import { MODES, loadGame, loadKind, loadMatch, withDb } from "@/lib/server/db";
+import {
+  MODES,
+  QUEUE_HEARTBEAT_MS,
+  loadGame,
+  loadKind,
+  loadMatch,
+  queueAlive,
+  queueSeen,
+  withDb,
+} from "@/lib/server/db";
 import { Mode } from "@/lib/engine/types";
 import { createGame } from "@/lib/server/games";
 import { timeControlById } from "@/lib/ai/bots";
@@ -15,9 +24,12 @@ function removeTicket(db: DB, key: string) {
   delete db.matches[key];
 }
 
-/** Closest free opponent: same mode only. Same clock first, then whoever waited longest. */
+/** Closest live opponent: same mode only. Same clock first, then whoever waited longest. */
 function findOpponent(db: DB, entry: QueueEntry): QueueEntry | null {
-  const others = db.queue.filter((q) => q.key !== entry.key && q.mode === entry.mode);
+  const now = Date.now();
+  const others = db.queue.filter(
+    (q) => q.key !== entry.key && q.mode === entry.mode && queueAlive(q, now),
+  );
   if (!others.length) return null;
   const sameClock = others.find((q) => q.tcId === entry.tcId);
   if (sameClock) return sameClock;
@@ -68,6 +80,14 @@ function pairUp(db: DB, entry: QueueEntry): { game: GameDoc; color: "w" | "b" } 
   return { game, color: db.matches[entry.key].color };
 }
 
+function waitingView(entry: QueueEntry) {
+  return {
+    status: "waiting" as const,
+    since: entry.joinedAt,
+    waitMs: Date.now() - entry.joinedAt,
+  };
+}
+
 function status(db: DB, key: string) {
   const ticket = db.matches[key];
   if (ticket) {
@@ -79,7 +99,7 @@ function status(db: DB, key: string) {
   }
   const entry = db.queue.find((q) => q.key === key);
   if (!entry) return { status: "idle" as const };
-  return { status: "waiting" as const, since: entry.joinedAt, waitMs: Date.now() - entry.joinedAt };
+  return waitingView(entry);
 }
 
 export async function POST(req: NextRequest) {
@@ -98,6 +118,7 @@ export async function POST(req: NextRequest) {
     if (existing.status === "matched") return existing;
     db.queue = db.queue.filter((q) => q.key !== key);
     const category = tc.category === "unlimited" ? null : tc.category;
+    const now = Date.now();
     const entry: QueueEntry = {
       key,
       kind: identity.kind,
@@ -109,7 +130,8 @@ export async function POST(req: NextRequest) {
         : identity.profile.ratings[body.mode!].rating,
       mode: body.mode!,
       tcId: tc.id,
-      joinedAt: Date.now(),
+      joinedAt: now,
+      seenAt: now,
     };
     const paired = pairUp(db, entry);
     if (paired) {
@@ -121,7 +143,7 @@ export async function POST(req: NextRequest) {
       };
     }
     db.queue.push(entry);
-    return { status: "waiting" as const, since: entry.joinedAt, waitMs: 0 };
+    return waitingView(entry);
   });
   if ("newGame" in result) await bumpMetric("game_start");
   return NextResponse.json(result);
@@ -133,7 +155,8 @@ export async function GET(req: NextRequest) {
   const key = identity.key;
 
   // Read first. Most polls find nothing new, and taking the write lock for
-  // them costs a D1 write every poll. The lock is only needed to pair up.
+  // them costs a D1 write every poll. The lock is only needed to pair up,
+  // to refresh the heartbeat, or to drop an entry that stopped polling.
   const [ticket, queue] = await Promise.all([loadMatch(key), loadKind<QueueEntry>("queue")]);
   if (ticket) {
     const game = await loadGame(ticket.gameId);
@@ -143,15 +166,12 @@ export async function GET(req: NextRequest) {
   }
   const queued = queue.find((q) => q.key === key);
   if (!queued) return NextResponse.json({ status: "idle" });
+  const now = Date.now();
   const opponent =
-    queue.find((q) => q.key !== key && q.mode === queued.mode && q.tcId === queued.tcId) ??
-    queue.find((q) => q.key !== key && q.mode === queued.mode);
-  if (!opponent) {
-    return NextResponse.json({
-      status: "waiting",
-      since: queued.joinedAt,
-      waitMs: Date.now() - queued.joinedAt,
-    });
+    queue.find((q) => q.key !== key && q.mode === queued.mode && q.tcId === queued.tcId && queueAlive(q, now)) ??
+    queue.find((q) => q.key !== key && q.mode === queued.mode && queueAlive(q, now));
+  if (!opponent && now - queueSeen(queued) <= QUEUE_HEARTBEAT_MS) {
+    return NextResponse.json(waitingView(queued));
   }
 
   const result = await withDb((db) => {
@@ -159,6 +179,11 @@ export async function GET(req: NextRequest) {
     if (existing.status === "matched") return existing;
     const entry = db.queue.find((q) => q.key === key);
     if (!entry) return { status: "idle" as const };
+    if (!queueAlive(entry)) {
+      // The tab stopped polling and came back too late. The seat is gone.
+      db.queue = db.queue.filter((q) => q.key !== key);
+      return { status: "idle" as const };
+    }
     const paired = pairUp(db, entry);
     if (paired) {
       return {
@@ -168,7 +193,8 @@ export async function GET(req: NextRequest) {
         newGame: true,
       };
     }
-    return { status: "waiting" as const, since: entry.joinedAt, waitMs: Date.now() - entry.joinedAt };
+    entry.seenAt = Date.now();
+    return waitingView(entry);
   });
   if ("newGame" in result) await bumpMetric("game_start");
   return NextResponse.json(result);

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { GameDoc, QueueEntry, loadKind } from "@/lib/server/db";
+import { GameDoc, QueueEntry, loadKind, queueAlive } from "@/lib/server/db";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,7 +13,7 @@ export async function GET() {
   ]);
 
   const waiting = queue
-    .filter((entry) => now - entry.joinedAt < 60_000)
+    .filter((entry) => queueAlive(entry, now))
     .sort((a, b) => a.joinedAt - b.joinedAt)
     .slice(0, 12)
     .map((entry) => ({
@@ -69,7 +69,7 @@ export async function GET() {
     waiting,
     games: active,
     counts: {
-      waiting: queue.filter((entry) => now - entry.joinedAt < 60_000).length,
+      waiting: queue.filter((entry) => queueAlive(entry, now)).length,
       live: games.filter((game) => game.status === "active" && game.source !== "bot").length,
     },
   });

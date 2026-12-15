@@ -107,6 +107,22 @@ export interface QueueEntry {
   mode: Mode;
   tcId: string;
   joinedAt: number;
+  /** Last poll from the waiting player. A silent entry leaves the queue. */
+  seenAt?: number;
+}
+
+/** A waiting player leaves the queue after this long with no poll. */
+export const QUEUE_STALE_MS = 60_000;
+
+/** The waiting client writes a fresh `seenAt` at most this often. */
+export const QUEUE_HEARTBEAT_MS = 10_000;
+
+export function queueSeen(entry: QueueEntry): number {
+  return entry.seenAt ?? entry.joinedAt;
+}
+
+export function queueAlive(entry: QueueEntry, now = Date.now()): boolean {
+  return now - queueSeen(entry) <= QUEUE_STALE_MS;
 }
 
 export interface MatchTicket {
@@ -485,9 +501,13 @@ export function withDb<T>(fn: (db: DB) => T | Promise<T>): Promise<T> {
 
 function prune(db: DB) {
   const now = Date.now();
-  db.queue = db.queue.filter((q) => now - q.joinedAt < 60_000);
+  db.queue = db.queue.filter((q) => queueAlive(q, now));
+  // A ticket lives while its game is live, so a returning player lands back
+  // in that game instead of a new queue.
   for (const key of Object.keys(db.matches)) {
-    if (now - db.matches[key].ts > 45_000) delete db.matches[key];
+    const ticket = db.matches[key];
+    const game = db.games.find((g) => g.id === ticket.gameId);
+    if (!game || game.status === "over") delete db.matches[key];
   }
   for (const token of Object.keys(db.sessions)) {
     if (db.sessions[token].exp < now) delete db.sessions[token];
