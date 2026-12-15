@@ -358,9 +358,9 @@ const VOICES: Record<CoachId, CoachVoice> = {
         "You ended it early. The evaluation agrees.",
       ],
       lossAbandon: [
-        "The game ended by abandonment. Check your connection before the next one.",
+        "The game ended by a disconnect. Check your connection before the next one.",
         "You left the board and the clock ran on. We reset.",
-        "An abandoned game. The data still counts.",
+        "A disconnected game. The data still counts.",
       ],
       lossFight: [
         "You created chances. The conversion was missing.",
@@ -764,7 +764,7 @@ export function coachTalk({
 
   let key: NoteKey;
   if (outcome === "loss" && reason === "resign") key = "lossResign";
-  else if (outcome === "loss" && reason === "abandon") key = "lossAbandon";
+  else if (outcome === "loss" && (reason === "disconnect" || reason === "abandon")) key = "lossAbandon";
   else if (outcome === "loss" && reason === "timeout") key = "lossClock";
   else if (moves.length === 0) {
     key = outcome === "win" ? "winEmpty" : outcome === "loss" ? "lossEmpty" : "draw";

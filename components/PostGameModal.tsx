@@ -25,6 +25,7 @@ const REASONS: Record<string, string> = {
   fifty: "by the 50-move rule",
   repetition: "by repetition",
   insufficient: "with not enough pieces left to win",
+  disconnect: "by disconnect",
   abandon: "by abandonment",
   "game over": "game over",
 };

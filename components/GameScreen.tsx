@@ -20,9 +20,10 @@ import { AtomBadge, PieceSvg, atomName } from "./Pieces";
 import { Flag } from "./Flag";
 import { EMOTES } from "@/lib/emotes";
 
-// The server awards the game after 60s of silence (ABANDON_MS in lib/server/games.ts).
-const RECONNECT_WINDOW_MS = 60_000;
-const DISCONNECT_WARN_MS = 15_000;
+// Friend challenges end after 15 min idle (DUEL_IDLE_MS in lib/server/games.ts).
+// Queue games never end for idleness. The client pings every 10s.
+const DUEL_IDLE_MS = 15 * 60_000;
+const DISCONNECT_WARN_MS = 25_000;
 
 export function GameScreen({ controller, bot }: { controller: GameController; bot?: BotProfile }) {
   const game = controller.game;
@@ -240,7 +241,9 @@ export function GameScreen({ controller, bot }: { controller: GameController; bo
     !!you &&
     game.source !== "bot" &&
     oppAwayMs > DISCONNECT_WARN_MS;
-  const reconnectLeft = Math.max(0, Math.ceil((RECONNECT_WINDOW_MS - oppAwayMs) / 1000));
+  const duelIdle = game.source === "duel";
+  const idleLeftMs = Math.max(0, DUEL_IDLE_MS - oppAwayMs);
+  const idleLeft = `${Math.floor(idleLeftMs / 60000)}:${String(Math.floor((idleLeftMs % 60000) / 1000)).padStart(2, "0")}`;
 
   const zoneInfo = (() => {
     if (!isShrinkMode(game.mode)) return null;
@@ -387,9 +390,11 @@ export function GameScreen({ controller, bot }: { controller: GameController; bo
               <i className="disconnect-dot" />
               <b>Opponent disconnected</b>
               <span>
-                {reconnectLeft > 0
-                  ? `${reconnectLeft}s to reconnect`
-                  : "Reconnect window over"}
+                {!duelIdle
+                  ? "Waiting for them to return"
+                  : idleLeftMs > 0
+                    ? `${idleLeft} to reconnect`
+                    : "Disconnecting…"}
               </span>
             </div>
           )}

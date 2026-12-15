@@ -82,7 +82,7 @@ export interface GameDoc {
   /** Online rematch handshake. */
   rematchOffer?: "w" | "b" | null;
   rematchId?: string | null;
-  /** Last time each player was seen, for reconnect and abandon. */
+  /** Last time each player was seen, for reconnect and the friend-game idle rule. */
   presence?: { w?: number; b?: number };
 }
 
@@ -116,6 +116,9 @@ export const QUEUE_STALE_MS = 60_000;
 
 /** The waiting client writes a fresh `seenAt` at most this often. */
 export const QUEUE_HEARTBEAT_MS = 10_000;
+
+/** A match ticket only redirects the paired player into the new game. */
+export const MATCH_TICKET_MS = 120_000;
 
 export function queueSeen(entry: QueueEntry): number {
   return entry.seenAt ?? entry.joinedAt;
@@ -502,12 +505,9 @@ export function withDb<T>(fn: (db: DB) => T | Promise<T>): Promise<T> {
 function prune(db: DB) {
   const now = Date.now();
   db.queue = db.queue.filter((q) => queueAlive(q, now));
-  // A ticket lives while its game is live, so a returning player lands back
-  // in that game instead of a new queue.
+  // Tickets expire fast, so an old game never pulls a player out of a new search.
   for (const key of Object.keys(db.matches)) {
-    const ticket = db.matches[key];
-    const game = db.games.find((g) => g.id === ticket.gameId);
-    if (!game || game.status === "over") delete db.matches[key];
+    if (now - db.matches[key].ts > MATCH_TICKET_MS) delete db.matches[key];
   }
   for (const token of Object.keys(db.sessions)) {
     if (db.sessions[token].exp < now) delete db.sessions[token];

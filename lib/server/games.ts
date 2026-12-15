@@ -84,18 +84,22 @@ export function clockView(game: GameDoc, now: number): { w: number; b: number } 
   return clocks;
 }
 
-/** A player is gone when their last ping is old and the other side is still here. */
-export const ABANDON_MS = 60_000;
-export const PRESENCE_FRESH_MS = 20_000;
+/**
+ * A friend challenge ends for the idle side after 15 minutes with no ping,
+ * while the other side is still here. Queue games never end for idleness:
+ * a timed game ends on the clock, and an unlimited game waits for a result.
+ */
+export const DUEL_IDLE_MS = 15 * 60_000;
+export const PRESENCE_FRESH_MS = 60_000;
 
-export function abandonedColor(game: GameDoc, now = Date.now()): "w" | "b" | null {
-  if (game.status !== "active" || game.source === "bot" || !game.presence) return null;
+export function disconnectedColor(game: GameDoc, now = Date.now()): "w" | "b" | null {
+  if (game.status !== "active" || game.source !== "duel" || !game.presence) return null;
   for (const color of ["w", "b"] as const) {
     const mine = game.presence[color];
     const theirs = game.presence[color === "w" ? "b" : "w"];
     // A side that never pinged is not a dropped player. Wait for both.
     if (!mine || !theirs) continue;
-    if (now - mine > ABANDON_MS && now - theirs < PRESENCE_FRESH_MS) return color;
+    if (now - mine > DUEL_IDLE_MS && now - theirs < PRESENCE_FRESH_MS) return color;
   }
   return null;
 }
@@ -138,11 +142,13 @@ export function finishGame(
               : "draw"
             : reason === "timeout"
               ? "timeout"
-              : reason === "resign"
-                ? "resign"
-                : reason === "abandon"
-                  ? "abandon"
-                  : "checkmate",
+                              : reason === "resign"
+                  ? "resign"
+                  : reason === "disconnect"
+                    ? "disconnect"
+                    : reason === "abandon"
+                      ? "abandon"
+                      : "checkmate",
         winner,
         reason: reason as GameDoc["state"]["status"]["reason"],
       },
@@ -241,15 +247,15 @@ export async function loadLiveGameView(
     game.status === "active" &&
     game.initial > 0 &&
     now - game.lastAt >= game.clocks[game.state.turn];
-  const dueAbandon = abandonedColor(game, now) !== null;
-  if (!dueClock && !dueAbandon) return gameView(game, viewerKey);
+  const dueDisconnect = disconnectedColor(game, now) !== null;
+  if (!dueClock && !dueDisconnect) return gameView(game, viewerKey);
   return withDb((db) => {
     const live = db.games.find((g) => g.id === id);
     if (!live) return null;
     applyTimeoutIfNeeded(live, db);
     if (live.status === "active") {
-      const dropped = abandonedColor(live);
-      if (dropped) finishGame(db, live, dropped === "w" ? "b" : "w", "abandon");
+      const dropped = disconnectedColor(live);
+      if (dropped) finishGame(db, live, dropped === "w" ? "b" : "w", "disconnect");
     }
     return gameView(live, viewerKey);
   });

@@ -21,6 +21,7 @@ const REASONS: Record<string, string> = {
   fifty: "the 50-move rule",
   repetition: "repetition",
   insufficient: "not enough material",
+  disconnect: "disconnect",
   abandon: "abandonment",
 };
 

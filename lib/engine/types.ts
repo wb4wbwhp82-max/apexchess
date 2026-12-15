@@ -26,6 +26,7 @@ export type WinReason =
   | "checkmate"
   | "resign"
   | "timeout"
+  | "disconnect"
   | "abandon"
   | "agreement"
   | "insufficient"
@@ -35,7 +36,7 @@ export type WinReason =
 
 export interface GameStatus {
   over: boolean;
-  type: "playing" | "checkmate" | "stalemate" | "draw" | "timeout" | "resign" | "abandon";
+  type: "playing" | "checkmate" | "stalemate" | "draw" | "timeout" | "resign" | "disconnect" | "abandon";
   winner: Color | null;
   reason: WinReason | null;
 }

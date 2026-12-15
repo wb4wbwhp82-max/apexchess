@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { identityFromRequest } from "@/lib/server/auth";
 import {
+  MATCH_TICKET_MS,
   MODES,
   QUEUE_HEARTBEAT_MS,
   loadGame,
@@ -90,13 +91,13 @@ function waitingView(entry: QueueEntry) {
 
 function status(db: DB, key: string) {
   const ticket = db.matches[key];
-  if (ticket) {
+  if (ticket && Date.now() - ticket.ts <= MATCH_TICKET_MS) {
     const game = db.games.find((g) => g.id === ticket.gameId);
     if (game && game.status !== "over") {
       return { status: "matched" as const, gameId: ticket.gameId, color: ticket.color };
     }
-    removeTicket(db, key);
   }
+  if (ticket) removeTicket(db, key);
   const entry = db.queue.find((q) => q.key === key);
   if (!entry) return { status: "idle" as const };
   return waitingView(entry);
@@ -158,7 +159,7 @@ export async function GET(req: NextRequest) {
   // them costs a D1 write every poll. The lock is only needed to pair up,
   // to refresh the heartbeat, or to drop an entry that stopped polling.
   const [ticket, queue] = await Promise.all([loadMatch(key), loadKind<QueueEntry>("queue")]);
-  if (ticket) {
+  if (ticket && Date.now() - ticket.ts <= MATCH_TICKET_MS) {
     const game = await loadGame(ticket.gameId);
     if (game && game.status !== "over") {
       return NextResponse.json({ status: "matched", gameId: ticket.gameId, color: ticket.color });

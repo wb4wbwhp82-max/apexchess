@@ -66,27 +66,32 @@ export function useOnlineGame(gameId: string): {
     }
   }, [applyGame, gameId]);
 
-  // Tell the server we are still here. The other side wins after 60s of silence.
+  // Tell the server we are still here. An open tab keeps the player online,
+  // even in the background. A friend game ends after 15 minutes of silence.
   useEffect(() => {
     if (!game?.you || game.status !== "active") return;
     let stopped = false;
     const ping = () => {
-      if (stopped || document.visibilityState === "hidden") return;
+      if (stopped) return;
       void api(`/api/games/${gameId}/action`, {
         method: "POST",
         body: JSON.stringify({ type: "ping" }),
       }).catch(() => undefined);
     };
     ping();
-    const id = window.setInterval(ping, 20_000);
+    const id = window.setInterval(ping, 10_000);
     const onVisible = () => {
       if (document.visibilityState === "visible") ping();
     };
     document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", ping);
+    window.addEventListener("pageshow", ping);
     return () => {
       stopped = true;
       window.clearInterval(id);
       document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", ping);
+      window.removeEventListener("pageshow", ping);
     };
   }, [game?.status, game?.you, gameId]);
 

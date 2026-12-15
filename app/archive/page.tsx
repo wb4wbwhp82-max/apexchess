@@ -28,6 +28,7 @@ function reasonText(reason: string): string {
     fifty: "50-move rule",
     repetition: "repetition",
     insufficient: "insufficient material",
+    disconnect: "disconnect",
   };
   return map[reason] ?? reason;
 }
